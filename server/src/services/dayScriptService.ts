@@ -1019,10 +1019,8 @@ function parseDocument(document: JsonNode): { blocks: ParsedBlock[]; validationE
       return
     }
 
-    if (!current) {
-      if (!isTrailingBlankProgressLine(line)) validationErrors.push({ lineIndex, message: 'Progress line must follow a focus line.' })
-      return
-    }
+    // Leading notes stay in the document but do not belong to any task's progress.
+    if (!current) return
 
     current.progressText = current.progressText
       ? `${current.progressText}\n${line.text}`

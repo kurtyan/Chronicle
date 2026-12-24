@@ -325,7 +325,7 @@ export function OutlineEditor(props: Props) {
           if (!ed.state.selection.empty) ed.commands.deleteSelection()
           const anchor = ed.state.selection.$from
           const split = splitOutlineLine(currentDocument(), anchor.parent.attrs.id, anchor.parentOffset)
-          replaceDocument(split.document, split.newRowId)
+          replaceDocument(split.document, split.caretRowId)
           return true
         }
         if (event.key === 'Backspace' && ed.state.selection.empty && $from.parentOffset === 0) {

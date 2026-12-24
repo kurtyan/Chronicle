@@ -504,6 +504,24 @@ test.describe('Day Script progress sync', () => {
     expect(await getEntries(page, task.id)).toHaveLength(0)
   })
 
+  test('leading notes survive submit without becoming progress for the first task', async ({ page }) => {
+    const task = await createTask(page, 'Task after notes')
+    const date = uniqueScriptDate(151)
+    const document = doc([{ text: 'Daily notes' }, { text: 'Ideas' }, { text: '✅ @Task after notes', taskId: task.id }, { text: 'Done' }])
+    const save = await page.request.put(`/api/day-scripts/${date}`, { data: { expectedRevision: await getDayScriptRevision(page, date), document } })
+    expect(save.ok()).toBeTruthy()
+    const saved = await save.json()
+    expect(saved.validationErrors).toEqual([])
+    expect(saved.script.blocks).toMatchObject([{ sortOrder: 0, progressText: 'Done', taskIds: [task.id] }])
+    const submitted = await submitProgress(page, date)
+    expect(submitted.validationErrors).toEqual([])
+    expect(submitted.script.document.content.slice(0, 2)).toEqual(document.content.slice(0, 2))
+    const logs = await getEntries(page, task.id)
+    expect(logs).toHaveLength(1)
+    expect(logs[0].content).toContain('Done')
+    expect(logs[0].content).not.toMatch(/Daily notes|Ideas/)
+  })
+
   test('blank lines before a focus block are ignored by validation', async ({ page }) => {
     const task = await createTask(page, `DayScript-BlankLead-${Date.now()}`)
     const date = uniqueScriptDate(43)
@@ -724,7 +742,7 @@ test.describe('Day Script progress sync', () => {
 
     const firstSave = await page.request.put(`/api/day-scripts/${date}`, {
       data: {
-        expectedRevision: 0,
+        expectedRevision: await getDayScriptRevision(page, date),
         document: doc([
           { text: `13:00-13:30 @${task.title} ✅`, taskId: task.id },
           { text: 'Original UI progress' },
@@ -748,8 +766,11 @@ test.describe('Day Script progress sync', () => {
 
     await page.goto(`/today?date=${date}&lang=en`)
     await page.waitForLoadState('load')
-    const editor = page.locator('.day-script-editor.ProseMirror')
-    await editor.click()
+    // Submit from the progress paragraph with Task details open.
+    const progress = page.locator('.day-script-editor.ProseMirror').getByText('Rewritten UI progress', { exact: true })
+    await progress.click()
+    await expect(page.getByRole('heading', { name: task.title, exact: true })).toBeVisible()
+    await expect(page.locator('.day-script-editor.ProseMirror')).toBeFocused()
     await page.keyboard.press('Control+Enter')
 
     const dialog = page.getByRole('dialog').filter({ hasText: 'Progress sync confirmation' })
@@ -757,8 +778,10 @@ test.describe('Day Script progress sync', () => {
     await dialog.getByRole('button', { name: 'Replace log' }).click()
     await expect(dialog).toBeHidden()
 
-    await editor.click()
+    await progress.click()
+    const submitted = page.waitForResponse(r => r.url().endsWith(`/api/day-scripts/${date}/submit-progress`))
     await page.keyboard.press('Control+Enter')
+    expect((await (await submitted).json()).conflicts).toEqual([])
     await expect(dialog).toBeHidden()
     const entries = await getEntries(page, task.id)
     expect(entries).toHaveLength(1)

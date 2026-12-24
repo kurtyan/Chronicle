@@ -7,6 +7,11 @@
 
 - Before starting work, run `git fetch origin main` to fetch the latest remote `main`.
 
+## Testing
+
+- 每次修复 bug 都要补充能复现问题的回归测试，并在交付前运行单元测试，确保全部通过。
+- 浏览器测试始终使用 WebKit。每次修复都要在真实 WebKit 上运行相关回归测试并确认通过后再交付。遇到下载、依赖或启动问题时，先解决环境问题并重试，不能用其他浏览器的结果代替。
+
 ## Environment Notes
 
 - In Codex/non-interactive shells on this machine, `PATH` may resolve `/usr/local/bin/node` and `/usr/local/bin/npm` first. Those binaries are an old Node 6 / npm 3 install and will break modern TypeScript/Vite builds.
@@ -24,7 +29,7 @@
 
 ### Managed Linux workspace
 
-- Wait for the selected workspace to become ready before running repository commands. The managed Debian 13 workspace came with Node 24, npm 11, and `/usr/bin/chromium`. Check the current versions before applying the older local Node workaround above.
+- Wait for the selected workspace to become ready before running repository commands. The managed Debian 13 workspace came with Node 24 and npm 11. Check the current versions before applying the older local Node workaround above.
 - A fresh checkout can lack both npm packages and Playwright browser binaries. For Work Outline browser tests, install dependencies from the root, web, and server lockfiles separately. The runner resolves Playwright from the root, which may lock a different version from `server/`.
 
   ```sh
@@ -38,16 +43,20 @@
 
 ### Browser testing on managed Linux
 
-- Use the isolated runner below for Work Outline UI tests. It builds the web assets into `server/public`, builds the server, allocates a loopback port, and puts the test database and logs under `.dev-data/work-outline-ui-*`. Pass test paths or `--grep` to narrow the run. Use `--skip-build` only when the existing artifacts match the source being tested. The general `playwright.config.ts` has macOS-specific `/private/tmp` and NVM paths.
+- Use the root lockfile's Playwright WebKit. The isolated Work Outline runner builds the app and uses its own loopback port and test database. Set `CHRONICLE_WEBKIT_ONLY=1` to exclude the separate Chromium CDP probe. Keep the WebKit IME tests enabled. Add `--regressions` to include Focus and Day Script, and pass test paths or `--grep` to select the relevant cases.
 
   ```sh
-  ./scripts/with-node.sh node scripts/test-work-outline.mjs
+  CHRONICLE_WEBKIT_ONLY=1 ./scripts/with-node.sh node scripts/test-work-outline.mjs
   ```
 
-- If Playwright's WebKit install returns `403 Domain forbidden`, the managed proxy is blocking the download. This occurred for `cdn.playwright.dev`, `playwright.download.prss.microsoft.com`, and the image layers of `mcr.microsoft.com/playwright`. For a quick Chromium run, use a temporary checkout or copy and set `use.browserName` to `chromium` and `use.launchOptions.executablePath` to the installed Chromium path in its `playwright.work-outline.config.ts`. Keep the tracked WebKit configuration for the normal runner.
-- Debian's WebKitGTK is available as a Linux rendering fallback. Use a `debian:trixie-slim` container with `webkitgtk-webdriver`, `xvfb`, `xauth`, and `dbus-daemon` installed from the Debian repositories. Unpacking the packages into `/tmp` alone failed because WebKit looks for its subprocesses at system paths. The WebKitWebDriver session also timed out, so the rendering check opened the test app in MiniBrowser directly under Xvfb.
-- If Docker socket access reports `EPERM`, retry the managed socket with the appropriate shell permission. Set `BUILDX_CONFIG` to a writable temporary directory if `~/.docker/buildx` is read-only.
-- Chromium can verify which shortcuts reach Tauri's `set_zoom` call with a mocked native bridge. Linux WebKitGTK can verify rendering and DOM key handling. The X11 Super key did not produce a Cmd event in the WebKitGTK probe. Verify physical Cmd keys, macOS text navigation, and native zoom in the Chronicle desktop app on a Mac. The GitHub CLI Actions endpoint returned `403` in this workspace, so check runner access before relying on it for macOS testing.
+- If the official WebKit download returns `403 Domain forbidden` or the host lacks browser libraries, use the Linux Docker runner below. It uses the pinned Apify Node 24 / Playwright 1.60.0 WebKit image from Docker Hub, enables WebKit-only mode, and runs with no external network. Install the three sets of npm dependencies above on Linux with Node 24 first. The image already includes WebKit 26.4 (revision 2287). Keep the image version and digest aligned with the root Playwright lockfile when upgrading.
+
+  ```sh
+  ./scripts/test-webkit-docker.sh --regressions --grep 'Enter at the start of a root|Cmd\+N|saves free text alone|leading notes survive'
+  ```
+
+- Use `--skip-build` only when the existing artifacts match the source. The container discards its database and browser traces on exit. Keep the terminal output for diagnostics. If the managed Docker socket reports `EPERM`, retry with the appropriate shell permission.
+- Linux WebKit covers rendering, editing and keyboard events. Verify physical Cmd keys, macOS text navigation and native zoom in the Chronicle desktop app on a Mac when changing native behavior.
 
 ## Build & Run
 

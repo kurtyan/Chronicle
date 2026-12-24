@@ -392,7 +392,8 @@ export function TaskDetailWorkspace({ highlightEntryId, showTrackingStatus = tru
       combo: 'ctrl+enter',
       label: 'Submit entry',
       scope: 'page',
-      context: () => !shortcutScopeRef,
+      // The Focus editor owns Ctrl+Enter even when selecting a line opens Task details.
+      context: () => !shortcutScopeRef && !document.activeElement?.closest('.day-script-editor'),
       handler: async () => {
         const state = useTaskStore.getState()
         if (state.activeTaskId) {

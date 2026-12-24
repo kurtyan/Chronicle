@@ -467,6 +467,72 @@ test('copy generates new row IDs while cut and paste preserve row IDs and Task r
   expect((await request.get(`/api/tasks/${linked.id}`)).ok()).toBe(true)
 })
 
+test('Enter at the start of a root moves it down with its children and keeps the caret on it', async ({ page, request }) => {
+  const root = line('Root'), child = line('Child', 1), next = line('Next')
+  await saveDocument(request, [root, child, next])
+  await page.goto('/work-outline')
+  await cursor(page, root.attrs.id, 'start')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Updated ')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(async () => (await stored(request)).content).toEqual([
+    expect.objectContaining({ attrs: { id: expect.any(String), depth: 0 }, content: [] }),
+    { ...root, content: [{ type: 'text', text: 'Updated Root' }] }, child, next,
+  ])
+})
+
+test('Cmd+N saves formatted task body from the rich editor with Ctrl+Enter', async ({ page, request }) => {
+  const target = line('Rich task')
+  await saveDocument(request, [target])
+  await page.goto('/work-outline?lang=en')
+  const title = await draftTitle(page, target.attrs.id)
+  await expect(title).toHaveValue('Rich task')
+  const body = page.getByTestId('outline-create-body')
+  const input = body.locator('[data-rich-editor] .ProseMirror')
+  await title.press('Enter')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(title).toBeFocused()
+  await title.press('Tab')
+  await expect(input).toBeFocused()
+  await body.getByTitle('Bold', { exact: true }).click()
+  await expect(input).toBeFocused()
+  await page.keyboard.type('Important')
+  await expect(input.locator('strong')).toHaveText('Important')
+  await page.keyboard.press('Control+Enter')
+  await expect.poll(async () => taskId((await stored(request)).content[0])).toBeTruthy()
+  const id = taskId((await stored(request)).content[0])!
+  createdTasks.push(id)
+  expect(await entries(request, id)).toContainEqual(expect.objectContaining({ type: 'body', content: '<p><strong>Important</strong></p>' }))
+})
+
+test('Cmd+N in the desktop editor keeps the reserved image directory on creation', async ({ page, request }) => {
+  const target = line('Illustrated task')
+  await saveDocument(request, [target])
+  await page.goto('/work-outline?lang=en')
+  await expect(editor(page)).toBeVisible()
+  await page.evaluate(() => {
+    Object.assign(window, {
+      __TAURI__: { core: { convertFileSrc: (path: string) => path } },
+      __TAURI_INTERNALS__: {
+        invoke: async (command: string, args: { taskId: string; fileName: string }) => command === 'save_editor_image'
+          ? { filePath: `/images/${args.taskId}/${args.fileName}`, fileName: args.fileName } : null,
+      },
+    })
+  })
+  await draftTitle(page, target.attrs.id)
+  const body = page.getByTestId('outline-create-body')
+  const chooser = page.waitForEvent('filechooser')
+  await body.getByTitle('Insert Image').click()
+  await (await chooser).setFiles({ name: 'note.png', mimeType: 'image/png', buffer: Buffer.from('mock image') })
+  await expect(body.locator('img')).toHaveCount(1)
+  await page.getByTestId('outline-create-submit').click()
+  await expect.poll(async () => taskId((await stored(request)).content[0])).toBeTruthy()
+  const id = taskId((await stored(request)).content[0])!
+  createdTasks.push(id)
+  expect(await entries(request, id)).toContainEqual(expect.objectContaining({ type: 'body', content: expect.stringContaining(`/images/${id}/note.png`) }))
+})
+
 test('canceling a new Task form creates nothing and rapid repeated submits create one Task', async ({ page, request }) => {
   const title = `Create interaction ${uid()}`
   const target = line('')
@@ -495,6 +561,7 @@ test('canceling a new Task form creates nothing and rapid repeated submits creat
     await form.evaluate(element => { const form = element as HTMLFormElement; form.requestSubmit(); form.requestSubmit() })
     await expect.poll(() => posts).toBe(1)
     await expect(form.getByTestId('outline-create-submit')).toBeDisabled()
+    await expect(form.getByTestId('outline-create-body')).toHaveJSProperty('inert', true)
     release()
     await expect.poll(async () => (await allTasks()).length).toBe(1)
     const [created] = await allTasks(); createdTasks.push(created.id)

@@ -818,6 +818,21 @@ test.describe('Focus rich editor and meeting task mentions', () => {
     await expect(editor).toContainText(progress)
   })
 
+  test('Cmd+S saves free text alone in Focus without a task', async ({ page }) => {
+    const date = uniqueScriptDate(301)
+    await saveDayScript(page, date, { type: 'doc', content: [{ type: 'paragraph' }] })
+    await page.goto(`/today?date=${date}&lang=en`)
+    const editor = await clearFocusEditor(page)
+    const saved = page.waitForResponse(r => r.url().endsWith(`/api/day-scripts/${date}`) && r.request().method() === 'PUT')
+    await page.keyboard.insertText('Free notes for the day')
+    await page.keyboard.press('ControlOrMeta+s')
+    const result = await (await saved).json()
+    expect(result.validationErrors).toEqual([])
+    expect(result.script.blocks).toEqual([])
+    await page.reload()
+    await expect(editor).toContainText('Free notes for the day')
+  })
+
   test('Cmd+S saves a focus draft and Ctrl+Enter ignores unfinished progress', async ({ page }) => {
     const task = await createTask(page, `SubmitFocus-${Date.now()}`)
     const date = uniqueScriptDate(Date.now() % 20 + 61)

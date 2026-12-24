@@ -142,10 +142,16 @@ export function outlineDraftTitle(doc: OutlineDocument, rowId: string, resolve: 
   return outlineLabel(parent && own ? `${parent} - ${own}` : parent || own, '')
 }
 
-export function splitOutlineLine(doc: OutlineDocument, rowId: string, offset: number): { document: OutlineDocument; newRowId: string } {
+export function splitOutlineLine(doc: OutlineDocument, rowId: string, offset: number): { document: OutlineDocument; caretRowId: string } {
   const index = doc.content.findIndex(line => line.attrs.id === rowId)
-  if (index < 0) return { document: doc, newRowId: rowId }
+  if (index < 0) return { document: doc, caretRowId: rowId }
   const line = doc.content[index]
+  const lines = [...doc.content]
+  // At the start, move the original row down intact, including its ID, links and subtree.
+  if (offset === 0 && (line.content?.length || lines[index + 1]?.attrs.depth > line.attrs.depth)) {
+    lines.splice(index, 0, emptyOutlineLine(line.attrs.depth))
+    return { document: { ...doc, content: lines }, caretRowId: rowId }
+  }
   const before: OutlineLine['content'] = [], after: OutlineLine['content'] = []
   let remaining = Math.max(0, offset)
   for (const node of line.content ?? []) {
@@ -158,11 +164,10 @@ export function splitOutlineLine(doc: OutlineDocument, rowId: string, offset: nu
     remaining = Math.max(0, remaining - size)
   }
   const next = { ...emptyOutlineLine(line.attrs.depth), content: after }
-  const lines = [...doc.content]
   lines[index] = { ...line, content: before }
   // The original row keeps its children. The new sibling follows the subtree.
   lines.splice(getSubtreeEnd(lines, index), 0, next)
-  return { document: { ...doc, content: lines }, newRowId: next.attrs.id }
+  return { document: { ...doc, content: lines }, caretRowId: next.attrs.id }
 }
 
 /** Clipboard fragments carry absolute source depths; rebase the entire fragment

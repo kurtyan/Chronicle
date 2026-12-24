@@ -52,8 +52,8 @@
 .outline-create-form{flex:1;min-height:0;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:15px}
 .outline-create-form>label,.outline-create-form>.outline-form-columns,.outline-create-form>.outline-form-actions{flex-shrink:0}
 .outline-create-form label{display:flex;flex-direction:column;min-width:0;gap:6px;font-size:12px;color:hsl(var(--muted-foreground))}
-.outline-create-form input,.outline-create-form textarea,.outline-create-form select{width:100%;min-width:0;background:hsl(var(--background));color:hsl(var(--foreground));border:1px solid hsl(var(--border));border-radius:6px;padding:9px 10px;font-size:14px;outline:none}
-.outline-create-form input:focus,.outline-create-form textarea:focus{border-color:hsl(var(--primary))}
+.outline-create-form input,.outline-create-form select{width:100%;min-width:0;background:hsl(var(--background));color:hsl(var(--foreground));border:1px solid hsl(var(--border));border-radius:6px;padding:9px 10px;font-size:14px;outline:none}
+.outline-create-form input:focus{border-color:hsl(var(--primary))}
 .outline-form-columns{display:grid;grid-template-columns:1fr 1fr;gap:15px}
 .outline-form-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .outline-create-form kbd{font-size:10px;opacity:.75}

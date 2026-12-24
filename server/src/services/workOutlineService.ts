@@ -109,8 +109,9 @@ function taskPayload(input: any): Parameters<typeof createTask>[0] {
   if (!['TODO', 'TOREAD', 'DAILY_IMPROVE'].includes(type) || !['LOW', 'MEDIUM', 'HIGH'].includes(priority)) return fail('INVALID_TASK', 'Invalid Task type or priority')
   if (input.tags !== undefined && (!Array.isArray(input.tags) || input.tags.length > 100 || input.tags.some((tag: unknown) => typeof tag !== 'string' || tag.length > 100))) return fail('INVALID_TASK', 'Invalid tags')
   if (input.body !== undefined && (typeof input.body !== 'string' || input.body.length > 1_000_000)) return fail('INVALID_TASK', 'Invalid Task description')
+  if (input.reservedId !== undefined && (typeof input.reservedId !== 'string' || !/^T\d{10}$/.test(input.reservedId))) return fail('INVALID_TASK', 'Invalid task ID reservation')
   if (input.dueDate != null && (!Number.isFinite(input.dueDate) || Math.abs(input.dueDate) > 8.64e15)) return fail('INVALID_TASK', 'Invalid due date')
-  return { title: input.title.trim(), type, priority, tags: input.tags, body: input.body, dueDate: input.dueDate ?? undefined, status: 'PENDING' }
+  return { title: input.title.trim(), type, priority, tags: input.tags, body: input.body, reservedId: input.reservedId, dueDate: input.dueDate ?? undefined, status: 'PENDING' }
 }
 export function createTaskInOutline(id: string, rowId: string, input: any) {
   const key = requestKey(input?.idempotencyKey), expected = revision(input?.expectedRevision)
@@ -125,6 +126,9 @@ export function createTaskInOutline(id: string, rowId: string, input: any) {
     const row = outline.document.content.find(line => line.attrs.id === rowId)
     if (!row) return fail('OUTLINE_ROW_MISSING', 'The original outline row no longer exists', 409)
     if (row.content?.some(n => n.type === 'taskRef')) return fail('OUTLINE_ROW_ALREADY_LINKED', 'This row already references a Task', 409)
+    if (task.reservedId && !getDb().prepare('SELECT 1 FROM task_id_reservations WHERE id = ?').get(task.reservedId)) {
+      return fail('INVALID_TASK', 'Task ID reservation is invalid or expired')
+    }
     const created = createTask(task)
     row.content = [...row.content ?? [], { type: 'taskRef', attrs: { taskId: created.id, label: created.title } }]
     const updatedAt = Date.now(), outlineRevision = outline.revision + 1

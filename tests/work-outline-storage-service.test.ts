@@ -4,7 +4,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { initDb, closeDb, getDb } from '../server/src/db'
-import { createTask, createTaskEntry, deleteTask, getTaskById } from '../server/src/services/taskService'
+import { createTask, createTaskEntry, deleteTask, getTaskById, getTaskEntries, reserveTaskId } from '../server/src/services/taskService'
 import { createTaskInOutline, getWorkOutline, saveWorkOutline } from '../server/src/services/workOutlineService'
 import type { OutlineDocument, OutlineLine } from '../shared/workOutlineTypes'
 import { workOutlineRoutes } from '../server/src/workOutlineRoutes'
@@ -80,6 +80,17 @@ test('atomic creation binds stable row, remains pending, creates only once acros
   expect(getDb().prepare('SELECT COUNT(*) AS n FROM tasks').get()).toEqual({ n: 1 })
   expect(getDb().prepare('SELECT COUNT(*) AS n FROM work_sessions').get()).toEqual({ n: 0 })
   expect(getWorkOutline().document.content[1].content?.at(-1)).toEqual({ type: 'taskRef', attrs: { taskId: result.task.id, label: result.task.title } })
+})
+test('a formatted outline draft uses its reserved attachment ID exactly once', () => {
+  save(doc(row('draft'), row('other')))
+  const reservedId = reserveTaskId()
+  const body = '<p><strong>Important</strong></p>'
+  const input = { expectedRevision: 2, expectedEpoch: getWorkOutline().epoch, idempotencyKey: 'rich-task', task: { title: 'Draft', body, reservedId } }
+  const result = createTaskInOutline('default', 'draft', input)
+  expect(result.task.id).toBe(reservedId)
+  expect(createTaskInOutline('default', 'draft', input)).toEqual(result)
+  expect(getTaskEntries(reservedId)).toMatchObject([{ type: 'body', content: body }])
+  expect(() => createTaskInOutline('default', 'other', { ...input, expectedRevision: 3, idempotencyKey: 'other' })).toThrow(/reservation/)
 })
 test('missing, linked, stale, invalid and reused-key creation fails before allocating Task', () => {
   save(doc(row('row')))

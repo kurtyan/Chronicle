@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Link2Off, ListFilter, RefreshCw, Save, X } from 'lucide-react'
+import { RichEditor, isTauri } from '@/components/RichEditor'
 import { FindBar } from '@/components/FindBar'
 import { OutlineEditor, type OutlineEditorHandle, type OutlineRowLayout } from '@/components/WorkOutline/OutlineEditor'
 import { TaskDetailWorkspace } from '@/components/TaskDetailWorkspace'
 import { useWorkOutlineStore, pendingOutlineCreation } from '@/stores/workOutlineStore'
 import { useTaskStore } from '@/stores/taskStore'
-import { fetchTodos } from '@/services/api'
+import { fetchTodos, reserveTaskId } from '@/services/api'
 import { outlineError, workOutlineApi, type TaskDaysResponse, type TaskDayDetails } from '@/services/workOutlineApi'
 import { outlineDocumentText, outlineTaskId, outlineTaskIds, visibleOutlineRows } from '@/lib/workOutline'
 import type { Task, CreateTaskRequest, TaskType, Priority } from '@/types'
@@ -55,11 +56,22 @@ function CreateTaskPanel({ panel, onCreated, onCancel, onAbandon }: { panel: Ext
   const uncertain = !!pendingOutlineCreation()
   const busyRef = useRef(false)
   const titleRef = useRef<HTMLInputElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [reservedId, setReservedId] = useState(initial?.reservedId)
+  const reservationStarted = useRef(false)
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.inert = busy || uncertain
+  }, [busy, uncertain])
   useEffect(() => {
     try { localStorage.removeItem('chronicle:outline:createDraft') } catch { /* legacy optional storage */ }
     titleRef.current?.focus()
-  }, [])
-  const task: CreateTaskRequest = { title: title.trim(), body, type, priority, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean), ...(due ? { dueDate: new Date(`${due}T12:00:00`).getTime() } : {}) }
+    // Native image and attachment uploads need the final Task directory before submit.
+    if (isTauri() && !initial && !reservationStarted.current) {
+      reservationStarted.current = true
+      void reserveTaskId().then(setReservedId).catch(() => { /* text editing still works offline */ })
+    }
+  }, [initial])
+  const task: CreateTaskRequest = { title: title.trim(), body, reservedId, type, priority, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean), ...(due ? { dueDate: new Date(`${due}T12:00:00`).getTime() } : {}) }
   const submit = async () => {
     if (busyRef.current || !title.trim()) return
     busyRef.current = true; setBusy(true); setError('')
@@ -69,15 +81,28 @@ function CreateTaskPanel({ panel, onCreated, onCancel, onAbandon }: { panel: Ext
     } catch (reason) { setError(outlineError(reason)) }
     finally { busyRef.current = false; setBusy(false) }
   }
-  return <form className="outline-create-form" data-testid="outline-create-form" onSubmit={event => { event.preventDefault(); void submit() }} onKeyDown={event => {
+  return <form className="outline-create-form" data-testid="outline-create-form" onSubmit={event => { event.preventDefault(); void submit() }} onKeyDownCapture={event => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.target === titleRef.current && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && ['Enter', 'ArrowDown', 'Tab'].includes(event.key)) {
+      event.preventDefault()
+      bodyRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus()
+    }
     if (event.ctrlKey && !event.metaKey && event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); void submit() }
     if (event.metaKey && event.key.toLowerCase() === 's') { event.preventDefault(); event.stopPropagation() }
   }}>
     {uncertain && !busy && <p className="outline-muted">{t('outline.create.uncertain')}</p>}
     <label>{t('outline.create.name')}<input ref={titleRef} data-testid="outline-create-title" required value={title} onChange={event => setTitle(event.target.value)} disabled={busy || uncertain} /></label>
     <div className="outline-form-columns"><label>{t('outline.create.type')}<select value={type} onChange={event => setType(event.target.value as TaskType)} disabled={busy || uncertain}><option value="TODO">TODO</option><option value="TOREAD">TOREAD</option><option value="DAILY_IMPROVE">DAILY IMPROVE</option></select></label><label>{t('outline.create.priority')}<select value={priority} onChange={event => setPriority(event.target.value as Priority)} disabled={busy || uncertain}><option value="HIGH">{t('outline.create.high')}</option><option value="MEDIUM">{t('outline.create.medium')}</option><option value="LOW">{t('outline.create.low')}</option></select></label></div>
-    <label>{t('outline.create.body')}<textarea data-testid="outline-create-body" value={body} onChange={event => setBody(event.target.value)} rows={8} disabled={busy || uncertain} /></label>
+    <div ref={bodyRef} data-testid="outline-create-body" className="shrink-0" role="group" aria-labelledby="outline-body-label">
+      <div id="outline-body-label" className="mb-1.5 text-xs text-muted-foreground">{t('outline.create.body')}</div>
+      <RichEditor
+        content={body}
+        onChange={setBody}
+        placeholder={t('task.bodyPlaceholder')}
+        taskId={reservedId}
+        onNavigateUp={() => titleRef.current?.focus()}
+      />
+    </div>
     <label>{t('outline.create.tags')}<input value={tags} onChange={event => setTags(event.target.value)} placeholder={t('outline.create.tagsPlaceholder')} disabled={busy || uncertain} /></label>
     <label>{t('outline.create.due')}<input type="date" value={due} onChange={event => setDue(event.target.value)} disabled={busy || uncertain} /></label>
     {error && <p role="alert" className="outline-error">{error}</p>}

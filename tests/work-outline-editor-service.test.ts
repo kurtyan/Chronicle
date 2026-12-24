@@ -56,10 +56,25 @@ test('folding affects projection without changing stored rows or task references
   expect(doc.content).toHaveLength(4)
 })
 
+test('Enter at the start inserts a blank sibling before the intact branch', () => {
+  const doc = document(line('root', 0, 'Root', 'A'), line('child', 1, 'Child'), line('note', 2, 'Note'), line('next', 0, 'Next'))
+  for (const index of [0, 1]) {
+    const parent = doc.content[index]
+    const split = splitOutlineLine(doc, parent.attrs.id, 0)
+    const rows = [...split.document.content]
+    const [blank] = rows.splice(index, 1)
+    expect(blank.content).toEqual([])
+    expect(blank.attrs.depth).toBe(parent.attrs.depth)
+    expect(blank.attrs.id).not.toBe(parent.attrs.id)
+    expect(rows).toEqual(doc.content)
+    expect(split.caretRowId).toBe(parent.attrs.id)
+  }
+})
+
 test('Enter after parent text creates a sibling after its subtree without reparenting children', () => {
   const doc = document(line('r', 0, 'root'), line('c', 1, 'child', 'C'), line('g', 2, 'grandchild'), line('s', 0, 'sibling'))
   const split = splitOutlineLine(doc, 'r', 4)
-  expect(split.document.content.map(row => row.attrs.id)).toEqual(['r', 'c', 'g', split.newRowId, 's'])
+  expect(split.document.content.map(row => row.attrs.id)).toEqual(['r', 'c', 'g', split.caretRowId, 's'])
   expect(split.document.content.map(row => row.attrs.depth)).toEqual([0, 1, 2, 0, 0])
   expect(outlineTaskId(split.document.content[1])).toBe('C')
 })
