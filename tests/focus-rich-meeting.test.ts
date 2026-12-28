@@ -1109,7 +1109,7 @@ test.describe('Focus rich editor and meeting task mentions', () => {
       title: 'Mentioned task sync',
       startedAt: '10:00',
       endedAt: '10:30',
-      content: '<p>Decision: append this meeting note.</p>',
+      content: '<p>Decision: append this meeting note. /tmp/generated.md</p>',
       participants: ['Alice'],
       tags: ['meeting'],
       warnings: [],
@@ -1131,10 +1131,20 @@ test.describe('Focus rich editor and meeting task mentions', () => {
       await page.keyboard.type(`10:00-10:30 sync @${task.title.slice(0, 10)}`)
       await expect(page.getByRole('button', { name: task.title }).first()).toBeVisible()
       await page.keyboard.press('Enter')
-      await page.keyboard.type(' discussed progress')
+      await page.keyboard.type(' discussed progress /tmp/agenda.md')
+      await inputEditor.locator('[data-local-file]').click()
+      const preview = page.getByTestId('local-file-preview')
+      await expect(preview).toContainText('/tmp/agenda.md')
+      await page.keyboard.press('Escape')
+      await expect(preview).toBeHidden()
+      await expect(inputEditor).toContainText('/tmp/agenda.md')
 
       await dialog.getByRole('button', { name: 'Extract' }).click()
       await expect(dialog.getByRole('button', { name: 'Append to Task Log' })).toBeVisible()
+      await expect(dialog.locator('.ProseMirror [data-local-file]')).toHaveCount(0)
+      await dialog.locator('[data-file-links] [data-local-file]').click()
+      await expect(preview).toContainText('/tmp/agenda.md')
+      await preview.getByRole('button', { name: 'Close' }).click()
       await dialog.getByRole('button', { name: 'Append to Task Log' }).click()
 
       await expect(dialog).not.toBeVisible()

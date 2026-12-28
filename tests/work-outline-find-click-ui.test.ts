@@ -54,6 +54,27 @@ test('finished Tasks stay grey in the tree but the right-hand table is not dimme
   await expect(page.getByTestId('outline-total').first()).not.toHaveClass(/is-dimmed/)
 })
 
+test('a dropped task turns grey like a completed task without a check mark and restores its color on reopen', async ({ page, request }) => {
+  const completed = await task(request, 'Complete'), dropped = await task(request, 'Drop')
+  await request.put(`/api/tasks/${completed.id}`, { data: { status: 'DONE' } })
+  const root = line('Plan'), done = line('Done', 1, completed), target = line('Other', 1, dropped), note = line('Note', 2)
+  await saveDocument(request, [root, done, target, note])
+  await page.goto('/work-outline')
+  const targetRow = row(page, target.attrs.id)
+  const reference = targetRow.locator('[data-outline-task]')
+  await expect(reference).toHaveAttribute('data-task-status', 'PENDING')
+  const color = await row(page, done.attrs.id).evaluate(el => getComputedStyle(el).color)
+  await expect(targetRow).not.toHaveCSS('color', color)
+  const response = await request.post(`/api/tasks/${dropped.id}/drop`, { data: { reason: 'No longer needed' } })
+  expect(response.ok()).toBeTruthy()
+  await expect(reference).toHaveAttribute('data-task-status', 'DROPPED')
+  for (const item of [root, target, note]) await expect(row(page, item.attrs.id)).toHaveCSS('color', color)
+  await expect(reference).toHaveCSS('color', color)
+  expect(await reference.evaluate(el => getComputedStyle(el, '::before').content)).not.toContain('✓')
+  await request.put(`/api/tasks/${dropped.id}`, { data: { status: 'PENDING' } })
+  for (const item of [root, target, note]) await expect(row(page, item.attrs.id)).not.toHaveClass(/outline-row-done/)
+})
+
 test('Mod+F finds text inside the outline editor and steps through matches', async ({ page, request }) => {
   await saveDocument(request, [line('alpha needle'), line('beta', 1), line('gamma needle', 1)])
   await page.goto('/work-outline')

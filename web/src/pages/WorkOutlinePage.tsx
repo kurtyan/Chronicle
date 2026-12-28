@@ -310,7 +310,7 @@ export function WorkOutlinePage() {
   useEffect(() => registerShortcut({ id: 'work-outline-toggle-active', combo: 'mod+o', label: 'Toggle unfinished-only outline', scope: 'page', handler: () => setActiveOnly(current => !current) }), [])
   useEffect(() => registerShortcut({ id: 'work-outline-refresh', combo: 'mod+r', label: 'Refresh work outline', scope: 'page', handler: () => { void refreshDays(); void reloadTasks(); void useWorkOutlineStore.getState().checkRemote() } }), [refreshDays, reloadTasks])
   useEffect(() => {
-    const skip = (event: KeyboardEvent) => event.isComposing || event.key !== 'Escape' || !!window.document.querySelector('[data-outline-mention], [role="dialog"]') || !!(event.target as Element | null)?.closest?.('[data-find-bar="true"]')
+    const skip = (event: KeyboardEvent) => event.isComposing || event.key !== 'Escape' || !!window.document.querySelector('[data-outline-mention], [data-file-preview], [role="dialog"]') || !!(event.target as Element | null)?.closest?.('[data-find-bar="true"]')
     // While editing inside the Task detail, its own Esc handling (leave the editor, cancel a title edit) goes first;
     // Esc only reaches the bubble listener below, and closes the panel, when nothing there consumed it.
     const editingInDetail = (event: KeyboardEvent) => panel.mode === 'view' && !!(event.target as Element | null)?.closest?.('.outline-side-panel') && !!(event.target as Element).closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')

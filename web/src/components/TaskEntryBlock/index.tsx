@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import DOMPurify from 'dompurify'
 import type { TaskEntry } from '@/types'
 import { RichEditor } from '@/components/RichEditor'
 import { useI18n } from '@/i18n/context'
 import { format } from 'date-fns'
-import { highlightHtml } from '@/lib/highlight'
-import { withCodeFirstListMarkers } from '@/lib/proseHtml'
+import { taskEntryHtml } from '@/lib/proseHtml'
 import { FileText, ZoomIn, ZoomOut, X, Trash2, Pin } from 'lucide-react'
 
 // Check if HTML content is effectively empty (no visible text)
@@ -610,8 +608,9 @@ export function TaskEntryBlock({ entry, onSave, onDelete, editing: externalEditi
         <div
           ref={contentRef}
           data-testid="entry-content"
+          data-file-links
           className="text-sm prose prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-pre:my-2 opacity-90 group-hover:opacity-100 transition prose-mirror-display task-entry-prose"
-          dangerouslySetInnerHTML={{ __html: withCodeBlockWrapButtons(withCodeFirstListMarkers(DOMPurify.sanitize(highlightTokens?.length ? highlightHtml(convertImageSrcs(entry.content), highlightTokens) : convertImageSrcs(entry.content), { ALLOW_UNKNOWN_PROTOCOLS: true }))) }}
+          dangerouslySetInnerHTML={{ __html: withCodeBlockWrapButtons(taskEntryHtml(convertImageSrcs(entry.content), highlightTokens)) }}
         />
       </div>
       {selectionToolbar && (

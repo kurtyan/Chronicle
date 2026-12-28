@@ -1,3 +1,4 @@
+import { LocalFilePreview } from '@/components/LocalFilePreview'
 import { entityPath } from '@/services/projectApi'
 import { ProjectFeatureBoundary } from '@/components/Projects/ProjectFeatureBoundary'
 import { FolderKanban } from 'lucide-react'
@@ -1391,6 +1392,9 @@ function Layout() {
         return
       }
 
+      // Let the preview close without submitting an unfinished task draft.
+      if (e.key === 'Escape' && document.querySelector('[data-file-preview]')) return
+
       // Skip zoom shortcuts (handled by useTauriZoom)
       const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
       const mod = isMac ? e.metaKey : e.ctrlKey
@@ -1435,7 +1439,7 @@ function Layout() {
   return (
     <div className="flex h-screen">
       <Sidebar />
-      <main className="flex-1 overflow-hidden">
+      <main className="min-w-0 flex-1 overflow-hidden">
         <Routes>
           <Route path="/" element={<BoardPage />} />
           <Route path="/today" element={<TodayPage />} />
@@ -1448,6 +1452,7 @@ function Layout() {
           <Route path="/work-outline" element={<WorkOutlinePage />} />
         </Routes>
       </main>
+      <LocalFilePreview />
       <BackgroundTasksPanel />
       <AppErrorsOverlay />
       <GlobalSearchDialog open={globalSearchOpen} onOpenChange={setGlobalSearchOpen} />

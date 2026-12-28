@@ -1,3 +1,14 @@
+import DOMPurify from 'dompurify'
+import { highlightHtml } from './highlight'
+import { withLocalFileLinks } from './localFiles'
+
+// Detect paths before search marks split the text. Sanitize the final display markup.
+export function taskEntryHtml(html: string, tokens?: string[], { localFileLinks = true } = {}) {
+  const linked = localFileLinks ? withLocalFileLinks(html) : html
+  const highlighted = tokens?.length ? highlightHtml(linked, tokens) : linked
+  return withCodeFirstListMarkers(DOMPurify.sanitize(highlighted, { ALLOW_UNKNOWN_PROTOCOLS: true }))
+}
+
 /**
  * Normalize legacy code-first / nested-list-first list items
  * (<li><pre>…</pre></li>) to paragraph-first, matching the restored

@@ -1,3 +1,4 @@
+import { LocalFileText } from '@/components/LocalFileText'
 import { useI18n } from '@/i18n/context'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -27,8 +28,8 @@ export function MilestonePeek({ target, periodLabel, onEnter, onLeave }: { targe
     <p className="mt-1 break-words text-sm font-semibold leading-5">{m.name}</p>
     <p className="mt-2 text-xs text-muted-foreground">{schedule}</p>
     <div className="mt-3 flex gap-6 border-t border-border/60 pt-3 text-xs">{periodLabel !== t('project.overview.totalShort') && <div><p className="text-[10px] text-muted-foreground">{t('project.details.periodTime', { period: periodLabel })}</p><p className="mt-1 font-medium">{duration(m.periodMs)}</p></div>}<div><p className="text-[10px] text-muted-foreground">{t('project.details.totalTime')}</p><p className="mt-1 font-medium">{duration(m.totalMs)}</p></div></div>
-    {m.latestProgress && <p className="mt-3 line-clamp-3 text-xs leading-5"><span className="text-muted-foreground">{t('project.details.progressPrefix')} </span>{m.latestProgress}</p>}
-    {m.blockers && <p className="mt-2 line-clamp-2 text-xs leading-5 text-amber-700 dark:text-amber-400">{t('project.details.blockersPrefix')} {m.blockers}</p>}
+    {m.latestProgress && <p className="mt-3 line-clamp-3 text-xs leading-5"><span className="text-muted-foreground">{t('project.details.progressPrefix')} </span><LocalFileText>{m.latestProgress}</LocalFileText></p>}
+    {m.blockers && <p className="mt-2 line-clamp-2 text-xs leading-5 text-amber-700 dark:text-amber-400">{t('project.details.blockersPrefix')} <LocalFileText>{m.blockers}</LocalFileText></p>}
     <p className="mt-3 text-[10px] text-muted-foreground">{t('project.details.peekHint')}</p>
   </div>, document.body)
 }

@@ -42,10 +42,13 @@ export function getSubtreeEnd(lines: OutlineLine[], index: number) {
   return end
 }
 
+// Dropped tasks share the muted style, but only DONE counts for the unfinished filter.
+const shouldDimTask = (status: string) => status === 'DONE' || status === 'DROPPED'
+
 /** With `activeOnly`, only unfinished leaves and their ancestors stay visible. */
 export function visibleOutlineRows(doc: OutlineDocument, collapsed: Set<string>, statuses: Record<string, string>, activeOnly = false) {
   const lines = doc.content
-  const counts = lines.map(() => ({ count: 0, done: 0 }))
+  const counts = lines.map(() => ({ count: 0, dimmed: 0 }))
   const parents: number[] = []
   const parentIndex: number[] = []
   lines.forEach((line, index) => {
@@ -58,7 +61,7 @@ export function visibleOutlineRows(doc: OutlineDocument, collapsed: Set<string>,
     const parent = parentIndex[i]
     if (parent >= 0) {
       counts[parent].count += counts[i].count + (id ? 1 : 0)
-      counts[parent].done += counts[i].done + (id && statuses[id] === 'DONE' ? 1 : 0)
+      counts[parent].dimmed += counts[i].dimmed + (id && shouldDimTask(statuses[id]) ? 1 : 0)
     }
   }
   const inherited: boolean[] = []
@@ -81,9 +84,9 @@ export function visibleOutlineRows(doc: OutlineDocument, collapsed: Set<string>,
   return lines.flatMap((line, index) => {
     const parent = parentIndex[index]
     const taskId = outlineTaskId(line)
-    inherited[index] = taskId ? statuses[taskId] === 'DONE' : parent >= 0 && inherited[parent]
+    inherited[index] = taskId ? shouldDimTask(statuses[taskId]) : parent >= 0 && inherited[parent]
     hidden[index] = parent >= 0 && (hidden[parent] || collapsed.has(lines[parent].attrs.id))
-    const dimmed = taskId ? statuses[taskId] === 'DONE' : inherited[index] || (counts[index].count > 0 && counts[index].count === counts[index].done)
+    const dimmed = inherited[index] || (!taskId && counts[index].count > 0 && counts[index].count === counts[index].dimmed)
     if (activeOnly && !keep[index]) return []
     return hidden[index] ? [] : [{ line, index, dimmed, hasChildren: index + 1 < lines.length && lines[index + 1].attrs.depth > line.attrs.depth }]
   })

@@ -1,3 +1,4 @@
+import { BtsSettingsPanel } from '@/components/BtsTickets'
 import { useMemo, useState, useEffect } from 'react'
 import { useI18n } from '../i18n/context'
 import { systemLocale } from '../i18n/locale'
@@ -61,6 +62,7 @@ type SettingsMessage = { type: 'success' | 'error'; text: string } | null
 type SettingsSectionId =
   | 'general.language'
   | 'general.workday'
+  | 'general.bts'
   | 'automation.autoAfk'
   | 'ai.provider'
   | 'ai.meetingExtraction'
@@ -1692,6 +1694,7 @@ export function SettingsPage() {
             label: 'Workday',
             description: 'Configure the day boundary used by reports.',
           },
+          { id: 'general.bts', label: t('bts.title'), description: t('bts.description') },
         ],
       },
       {
@@ -2114,6 +2117,8 @@ export function SettingsPage() {
         return isTauriEnv ? (
           <LanguageSettingsSection t={t} uiLanguage={uiLanguage} onSaveLanguage={handleSaveLanguage} />
         ) : null
+      case 'general.bts':
+        return <BtsSettingsPanel />
       case 'general.workday':
         return <WorkdaySettingsSection dayOffset={dayOffset} setDayOffset={setDayOffset} />
       case 'automation.autoAfk':

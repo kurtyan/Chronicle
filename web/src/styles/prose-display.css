@@ -200,3 +200,15 @@ pre:hover > .code-block-wrap-toggle,
   display: block;
   max-width: 100%;
 }
+
+[data-file-links] [data-local-file] {
+  color: hsl(var(--primary));
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+[data-file-links] [data-local-file]:hover {
+  text-decoration-style: solid;
+  background: hsl(var(--muted));
+}

@@ -1,3 +1,4 @@
+import { LocalFileText } from '@/components/LocalFileText'
 import { fetchStartOfDayOffset } from '@/services/api'
 import { getWorkPeriodRange } from '@/lib/workPeriod'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -25,8 +26,8 @@ export function MilestoneCard({ milestone, onSelect }: { milestone: MilestoneOve
   return <button className="group w-full rounded-lg border border-border/70 bg-card p-4 text-left transition hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => onSelect ? onSelect({ type: 'milestone', id: milestone.id, name: milestone.name }) : navigate(entityPath('milestone', milestone.id))} data-testid="milestone-card">
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{milestone.areaName} · {t(milestone.kind === 'ongoing' ? 'project.overview.ongoing' : 'project.overview.stage')}</p><h3 className="mt-1 truncate text-sm font-medium">{milestone.name}</h3></div><span className="shrink-0 text-[11px] text-muted-foreground">{statusLabels[milestone.status]}</span></div>
     <div className="my-3 flex items-baseline justify-between gap-3"><span className="font-semibold tabular-nums">{duration(milestone.periodMs)}</span><span className="text-xs text-muted-foreground">{t('project.overview.doneTasks', { done: String(milestone.doneTaskCount), count: String(milestone.taskCount) })}</span></div>
-    {milestone.latestProgress && <p className="line-clamp-2 text-xs leading-relaxed">{milestone.latestProgress}</p>}
-    {milestone.nextStep && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{t('project.overview.next')}: {milestone.nextStep}</p>}
+    {milestone.latestProgress && <p className="line-clamp-2 text-xs leading-relaxed"><LocalFileText>{milestone.latestProgress}</LocalFileText></p>}
+    {milestone.nextStep && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{t('project.overview.next')}: <LocalFileText>{milestone.nextStep}</LocalFileText></p>}
     {milestone.reviewStatus === 'pending' ? <p className="mt-3 text-[11px] text-amber-700 dark:text-amber-400">{t('project.overview.reviewPending')}</p> : milestone.lastReviewedAt && <p className="mt-3 text-[11px] text-muted-foreground">{t('project.overview.reviewed', { date: new Date(milestone.lastReviewedAt).toLocaleDateString(locale) })}</p>}
   </button>
 }
@@ -223,7 +224,7 @@ export function ProjectsPage() {
               <span className="min-w-0"><span className="block truncate text-sm font-medium">{m.name}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{m.areaName}</span></span>
               <span className="text-right font-medium tabular-nums">{duration(m.periodMs)}</span>
               <span className="text-muted-foreground">{statusLabels[m.status]}{m.reviewStatus === 'pending' && <span className="mt-1 block text-[10px] text-amber-700 dark:text-amber-400">{t('project.overview.reviewPending')}</span>}</span>
-              <span className="min-w-0"><span className="line-clamp-2">{m.latestProgress || '—'}</span>{m.nextStep && <span className="mt-1 line-clamp-1 text-muted-foreground">{t('project.overview.next')}: {m.nextStep}</span>}</span>
+              <span className="min-w-0"><span className="line-clamp-2"><LocalFileText>{m.latestProgress || '—'}</LocalFileText></span>{m.nextStep && <span className="mt-1 line-clamp-1 text-muted-foreground">{t('project.overview.next')}: <LocalFileText>{m.nextStep}</LocalFileText></span>}</span>
             </button>)}
           </div>}
         </div>)}

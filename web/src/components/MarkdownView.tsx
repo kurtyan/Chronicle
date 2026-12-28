@@ -4,9 +4,10 @@ import remarkGfm from 'remark-gfm'
 interface MarkdownViewProps {
   markdown: string
   className?: string
+  localPreview?: boolean
 }
 
-export function MarkdownView({ markdown, className = '' }: MarkdownViewProps) {
+export function MarkdownView({ markdown, className = '', localPreview = false }: MarkdownViewProps) {
   return (
     <div className={`prose-mirror-display max-w-none ${className}`}>
       <ReactMarkdown
@@ -33,7 +34,9 @@ export function MarkdownView({ markdown, className = '' }: MarkdownViewProps) {
           th: ({ children }) => <th className="border border-border bg-muted px-2 py-1 text-left font-semibold">{children}</th>,
           td: ({ children }) => <td className="border border-border px-2 py-1 align-top">{children}</td>,
           hr: () => <hr className="my-4 border-border" />,
-          a: ({ href, children }) => (
+          // Do not load external assets or follow relative app routes from local files.
+          ...(localPreview ? { img: ({ alt }: { alt?: string }) => <span>{alt}</span> } : {}),
+          a: ({ href, children }) => localPreview && !/^https?:\/\//i.test(href || '') ? <span>{children}</span> : (
             <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
               {children}
             </a>

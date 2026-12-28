@@ -1,3 +1,4 @@
+import { LocalFileText } from '@/components/LocalFileText'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardCheck, Edit3, FileText, Plus, Settings2 } from 'lucide-react'
@@ -112,20 +113,20 @@ export function ProjectObjectWorkspace({ target, range, periodLabel, returnTo, o
         <span className="shrink-0">{statusLabels[current.status]}{current.archived ? ` · ${t('project.relations.archived')}` : ''}</span>
       </div>
       <h1 className="break-words text-xl font-semibold tracking-tight">{current.name}</h1>
-      <p className="whitespace-pre-wrap text-sm leading-relaxed">{milestone ? milestone.goal || t('project.details.noGoal') : area!.focus || area!.description || t('project.details.noFocus')}</p>
+      <p className="whitespace-pre-wrap text-sm leading-relaxed"><LocalFileText>{milestone ? milestone.goal || t('project.details.noGoal') : area!.focus || area!.description || t('project.details.noFocus')}</LocalFileText></p>
       {milestone && <div className="flex flex-wrap items-center justify-between gap-2">
         <button className={actionClass} aria-label={t('project.object.editor.schedule')} onClick={() => setEditing('schedule')}><CalendarDays className="h-3.5 w-3.5" />{milestoneSchedule(milestone, locale)}</button>
         {milestone.kind === 'stage' && !completed && !milestone.archived && <button className={`${actionClass} text-primary`} onClick={() => setEditing('complete')}><Check className="h-3.5 w-3.5" />{t('project.object.complete')}</button>}
       </div>}
-      {milestone?.completionCriteria && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{t(milestone.kind === 'stage' ? 'project.editor.criteria' : 'project.editor.observationCriteria')}</summary><p className="mt-2 whitespace-pre-wrap leading-relaxed">{milestone.completionCriteria}</p></details>}
+      {milestone?.completionCriteria && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{t(milestone.kind === 'stage' ? 'project.editor.criteria' : 'project.editor.observationCriteria')}</summary><p className="mt-2 whitespace-pre-wrap leading-relaxed"><LocalFileText>{milestone.completionCriteria}</LocalFileText></p></details>}
     </header>
     <ErrorMessage>{error}</ErrorMessage>
     {(completionNotice || milestone?.reviewStatus === 'pending') && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs" role="status"><span>{t(milestone?.status === 'cancelled' ? 'project.object.cancelledReviewPrompt' : 'project.object.completeReviewPrompt')}</span><button className={`${actionClass} text-primary`} onClick={() => { reviewsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); reviewsRef.current?.querySelector<HTMLButtonElement>('[data-project-review-create]')?.focus() }}>{t('project.object.reviewNow')}<ArrowRight className="h-3 w-3" /></button></div>}
     <section className="space-y-3" data-testid="project-object-progress">
       <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{t('project.object.progressHeading')}</h2>{editing !== 'progress' && <button ref={progressTrigger} className={actionClass} onClick={() => setEditing('progress')}><Edit3 className="h-3 w-3" />{t('project.object.updateProgress')}</button>}</div>
       {editing === 'progress' ? <ProjectEditor key={`${target.id}:progress`} type={target.type} value={current} mode="progress" inline onClose={finishEditing} onSaved={finishEditing} /> : <>
-        <div className={`grid gap-4 ${compact ? '' : 'md:grid-cols-2'}`}><div><p className="text-xs text-muted-foreground">{t('project.editor.progress')}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{current.latestProgress || t('project.object.noManualProgress')}</p></div><div><p className="text-xs text-muted-foreground">{t('project.editor.nextStep')}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{current.nextStep || t('project.summary.noNextStep')}</p></div></div>
-        {milestone?.blockers && <p className="whitespace-pre-wrap text-xs leading-relaxed text-amber-700 dark:text-amber-400">{t('project.editor.blockers')}: {milestone.blockers}</p>}
+        <div className={`grid gap-4 ${compact ? '' : 'md:grid-cols-2'}`}><div><p className="text-xs text-muted-foreground">{t('project.editor.progress')}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed"><LocalFileText>{current.latestProgress || t('project.object.noManualProgress')}</LocalFileText></p></div><div><p className="text-xs text-muted-foreground">{t('project.editor.nextStep')}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed"><LocalFileText>{current.nextStep || t('project.summary.noNextStep')}</LocalFileText></p></div></div>
+        {milestone?.blockers && <p className="whitespace-pre-wrap text-xs leading-relaxed text-amber-700 dark:text-amber-400">{t('project.editor.blockers')}: <LocalFileText>{milestone.blockers}</LocalFileText></p>}
         {progressUpdatedAt && <p className="text-[11px] text-muted-foreground">{t('project.object.progressUpdated', { date: dateLabel(progressUpdatedAt) })}</p>}
         {current.nextStep.trim() && !current.archived && <div className="flex flex-wrap items-center gap-2">
           {milestone ? <button className={`${actionClass} bg-primary/5 text-primary`} onClick={() => startTask(milestone.id, true)}><Plus className="h-3 w-3" />{t('project.object.planNext')}</button> : <ProjectSelect compact label={t('project.object.planInMilestone')} value="" onChange={id => startTask(id, true)} options={area!.milestones.filter(milestone => !milestone.archived).map(milestone => ({ value: milestone.id, label: milestone.name }))} />}

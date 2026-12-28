@@ -103,6 +103,7 @@ function getClipboardImageFiles(data: DataTransfer | null): File[] {
 }
 
 interface RichEditorProps {
+  localFileLinks?: boolean
   content: string
   onChange: (html: string) => void
   placeholder?: string
@@ -313,6 +314,7 @@ export function resolveImageSrcsInEditor() {
 }
 
 function RichEditorInner({
+  localFileLinks = true,
   content,
   onChange,
   placeholder,
@@ -351,7 +353,7 @@ function RichEditorInner({
       codeBlock: false,
       listItem: false,
     }),
-    ...createSharedEditorExtensions(),
+    ...createSharedEditorExtensions({ localFileLinks }),
     ChronicleImage.configure({
       inline: false,
     }),

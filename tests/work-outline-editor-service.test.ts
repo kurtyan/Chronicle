@@ -43,10 +43,18 @@ test('completion inheritance stops at the nearest independently active task', ()
   expect(visibleOutlineRows(doc, new Set(), { A: 'DOING', B: 'DONE' }).map(row => row.dimmed)).toEqual([false, false, false, true, true])
 })
 
-test('pure ancestors complete only when at least one descendant task exists and every task is DONE', () => {
+test('dropped tasks dim their notes but not independently active children, without changing the unfinished filter', () => {
+  const doc = document(line('a', 0, 'A', 'A'), line('note', 1, '说明'), line('b', 1, 'B', 'B'), line('detail', 2, '细节'))
+  const statuses = { A: 'DROPPED', B: 'PENDING' }
+  expect(visibleOutlineRows(doc, new Set(), statuses).map(row => row.dimmed)).toEqual([true, true, false, false])
+  expect(visibleOutlineRows(doc, new Set(), statuses, true).map(row => row.line.attrs.id)).toEqual(['a', 'note', 'b', 'detail'])
+})
+
+test('plain ancestors dim only when all descendant tasks are done or dropped and at least one exists', () => {
   const doc = document(line('root', 0, '方向'), line('p', 1, '阶段'), line('a', 2, 'A', 'A'), line('b', 2, 'B', 'B'), line('empty', 0, '想法'))
   expect(visibleOutlineRows(doc, new Set(), { A: 'DONE', B: 'DONE' }).map(row => row.dimmed)).toEqual([true, true, true, true, false])
-  for (const status of ['DOING', 'DROPPED', 'ON_HOLD', 'MISSING']) expect(visibleOutlineRows(doc, new Set(), { A: 'DONE', B: status }).slice(0, 2).map(row => row.dimmed)).toEqual([false, false])
+  expect(visibleOutlineRows(doc, new Set(), { A: 'DONE', B: 'DROPPED' }).map(row => row.dimmed)).toEqual([true, true, true, true, false])
+  for (const status of ['PENDING', 'DOING', 'ON_HOLD', 'MISSING']) expect(visibleOutlineRows(doc, new Set(), { A: 'DONE', B: status }).slice(0, 2).map(row => row.dimmed)).toEqual([false, false])
 })
 
 test('folding affects projection without changing stored rows or task references', () => {

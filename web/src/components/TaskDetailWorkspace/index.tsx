@@ -1,3 +1,4 @@
+import { BtsTickets } from '@/components/BtsTickets'
 import { ProjectRelations } from '@/components/Projects/ProjectRelations'
 import { ProjectFeatureBoundary } from '@/components/Projects/ProjectFeatureBoundary'
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -599,6 +600,7 @@ export function TaskDetailWorkspace({ highlightEntryId, showTrackingStatus = tru
             <button className="opacity-60 hover:opacity-100 transition p-1 hover:bg-muted rounded" onClick={(e) => { e.stopPropagation(); void handleCreateNoteFromTask() }} title="Create note from task">
               <FilePlus2 className="w-3.5 h-3.5" />
             </button>
+            {!entryLoading && <BtsTickets key={selectedTask.id} taskId={selectedTask.id} entries={entries} pinned={pinnedEntry} />}
             <div className="relative">
               <button
                 className={`transition p-1 hover:bg-muted rounded text-xs font-medium ${agentConversations.some((conversation) => conversation.launchable) ? 'opacity-70 hover:opacity-100' : 'opacity-30 cursor-default'}`}

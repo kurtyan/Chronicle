@@ -1,3 +1,5 @@
+import { withLocalFileLinks } from '@/lib/localFiles'
+import { LocalFileText } from '@/components/LocalFileText'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { useI18n } from '@/i18n/context'
@@ -155,15 +157,16 @@ export function ProjectActivityPanel({ targetType, targetId, statistics, range, 
             {item.archived && <span>{t('project.activity.archived')}</span>}
           </div>
           <button type="button" className="mt-1 break-words text-left text-sm font-medium hover:underline" onClick={() => item.kind === 'note' ? onOpenNote(item.sourceId) : onOpenTask(item.taskId!)}>{item.title}</button>
-          {item.excerpt && <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{item.excerpt}</p>}
+          {item.excerpt && <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground"><LocalFileText>{item.excerpt}</LocalFileText></p>}
           <details className="mt-2 text-xs">
             <summary className="cursor-pointer text-muted-foreground">{t('project.activity.preview')}</summary>
-            <div className="prose-mirror-display mt-2 max-h-80 overflow-auto break-words rounded-md bg-muted/40 p-3 text-sm"
-              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.contentHtml, {
+            <div data-file-links className="prose-mirror-display mt-2 max-h-80 overflow-auto break-words rounded-md bg-muted/40 p-3 text-sm"
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(withLocalFileLinks(item.contentHtml, { stripNavigation: true }), {
                 // A readable excerpt has no live media, forms, CSS, or navigation.
                 // Open-source buttons above/below preserve the workspace context.
                 ALLOWED_TAGS: ['p', 'br', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'hr', 'a', 'figcaption'],
-                ALLOWED_ATTR: ['colspan', 'rowspan', 'start'],
+                ALLOWED_ATTR: ['colspan', 'rowspan', 'start', 'data-local-file', 'role', 'tabindex'],
+                ALLOW_DATA_ATTR: false,
               }) }} />
             {item.contentTruncated && <p className="mt-1 text-muted-foreground">{t('project.activity.truncated')}</p>}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

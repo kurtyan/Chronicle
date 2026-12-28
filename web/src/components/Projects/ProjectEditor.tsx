@@ -1,3 +1,4 @@
+import { LocalFileText, FileTextarea } from '@/components/LocalFileText'
 import { useEffect, useRef, useState } from 'react'
 import { ProjectSelect } from '@/components/ui/ProjectSelect'
 import { useI18n } from '@/i18n/context'
@@ -113,10 +114,10 @@ export function ProjectEditor({ type, value, areaId, mode = 'properties', inline
   const content = <fieldset disabled={busy} className="min-w-0 space-y-4">
     {mode === 'properties' && <>
       <Field label={t('project.editor.name')}><input autoFocus className={control} value={fields.name} onChange={event => change({ name: event.target.value })} /></Field>
-      {type === 'area' ? <><Field label={t('project.editor.description')}><textarea rows={3} className={control} value={fields.description} onChange={event => change({ description: event.target.value })} /></Field><Field label={t('project.editor.focus')}><textarea rows={2} className={control} value={fields.focus} onChange={event => change({ focus: event.target.value })} /></Field></> : <>
+      {type === 'area' ? <><FileTextarea label={t('project.editor.description')} rows={3} className={control} value={fields.description} onChange={event => change({ description: event.target.value })} /><FileTextarea label={t('project.editor.focus')} rows={2} className={control} value={fields.focus} onChange={event => change({ focus: event.target.value })} /></> : <>
         {!value && <Field label={t('project.editor.area')}><ProjectSelect className="w-full" label={t('project.editor.area')} value={fields.areaId} onChange={areaId => change({ areaId })} options={areas.filter(area => !area.archived).map(area => ({ value: area.id, label: area.name }))} /></Field>}
-        <Field label={t('project.editor.goal')}><textarea className={control} rows={3} value={fields.goal} onChange={event => change({ goal: event.target.value })} /></Field>
-        <Field label={fields.kind === 'stage' ? t('project.editor.criteria') : t('project.editor.observationCriteria')}><textarea className={control} rows={2} value={fields.criteria} onChange={event => change({ criteria: event.target.value })} /></Field>
+        <FileTextarea label={t('project.editor.goal')} className={control} rows={3} value={fields.goal} onChange={event => change({ goal: event.target.value })} />
+        <FileTextarea label={fields.kind === 'stage' ? t('project.editor.criteria') : t('project.editor.observationCriteria')} className={control} rows={2} value={fields.criteria} onChange={event => change({ criteria: event.target.value })} />
         <details><summary className="cursor-pointer text-xs text-muted-foreground">{t('project.object.moreProperties')}</summary><div className="mt-3 space-y-3">
           <Field label={t('project.editor.kind')}><ProjectSelect className="w-full" label={t('project.editor.kind')} value={fields.kind} onChange={kind => { change({ kind: kind as MilestoneKind, status: (kind === 'ongoing' && ['completed', 'cancelled'].includes(fields.status)) || (kind === 'stage' && fields.status === 'ended') ? 'paused' : fields.status }); setConfirmKind(false) }} options={[{ value: 'stage', label: t('project.editor.stage') }, { value: 'ongoing', label: t('project.editor.ongoing') }]} /></Field>
           <Field label={t('project.editor.priority')}><ProjectSelect className="w-full" label={t('project.editor.priority')} value={fields.priority} onChange={priority => change({ priority })} options={[{ value: '', label: t('project.editor.notSet') }, ...['HIGH', 'MEDIUM', 'LOW'].map(value => ({ value, label: t(`project.editor.${value.toLowerCase()}`) }))]} /></Field>
@@ -126,14 +127,14 @@ export function ProjectEditor({ type, value, areaId, mode = 'properties', inline
       {kindChanged && <label className="flex items-start gap-2 rounded border border-amber-400/40 p-3 text-sm"><input type="checkbox" checked={confirmKind} onChange={event => setConfirmKind(event.target.checked)} />{t('project.editor.confirmKind')}</label>}
     </>}
     {mode === 'progress' && <>
-      <Field label={t('project.editor.progress')}><textarea autoFocus className={`${control} min-h-24`} value={fields.progress} onChange={event => change({ progress: event.target.value })} /></Field>
-      <Field label={t('project.editor.nextStep')}><textarea className={control} rows={3} value={fields.next} onChange={event => change({ next: event.target.value })} /></Field>
-      {type === 'milestone' && <details open={!!fields.blockers}><summary className="cursor-pointer text-xs text-muted-foreground">{t('project.editor.blockers')}</summary><textarea aria-label={t('project.editor.blockers')} className={`${control} mt-2 w-full`} value={fields.blockers} onChange={event => change({ blockers: event.target.value })} /></details>}
+      <FileTextarea label={t('project.editor.progress')} autoFocus className={`${control} min-h-24`} value={fields.progress} onChange={event => change({ progress: event.target.value })} />
+      <FileTextarea label={t('project.editor.nextStep')} className={control} rows={3} value={fields.next} onChange={event => change({ next: event.target.value })} />
+      {type === 'milestone' && <details open={!!fields.blockers}><summary className="cursor-pointer text-xs text-muted-foreground">{t('project.editor.blockers')}</summary><FileTextarea aria-label={t('project.editor.blockers')} className={`${control} mt-2 w-full`} value={fields.blockers} onChange={event => change({ blockers: event.target.value })} /></details>}
     </>}
     {mode === 'schedule' && <div className="grid gap-3 sm:grid-cols-2"><Field label={t('project.editor.startDate')}><input autoFocus type="date" className={control} value={fields.startDate} onChange={event => change({ startDate: event.target.value })} /></Field><Field label={t('project.editor.targetDate')}><input type="date" className={control} value={fields.targetDate} min={fields.startDate || undefined} onChange={event => change({ targetDate: event.target.value })} /></Field></div>}
     {mode === 'complete' && <>
-      <p className="text-sm font-medium">{value?.name}</p><p className="whitespace-pre-wrap text-sm leading-relaxed">{milestone?.goal || t('project.details.noGoal')}</p>
-      <div className="rounded-md bg-muted/50 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">{t('project.editor.criteria')}</p><p className="whitespace-pre-wrap">{milestone?.completionCriteria || t('project.editor.criteriaMissing')}</p></div>
+      <p className="text-sm font-medium">{value?.name}</p><p className="whitespace-pre-wrap text-sm leading-relaxed"><LocalFileText>{milestone?.goal || t('project.details.noGoal')}</LocalFileText></p>
+      <div className="rounded-md bg-muted/50 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">{t('project.editor.criteria')}</p><p className="whitespace-pre-wrap"><LocalFileText>{milestone?.completionCriteria || t('project.editor.criteriaMissing')}</LocalFileText></p></div>
       {value && 'tasks' in value && <div className="text-sm"><p>{t('project.editor.openTasks', { count: String(value.tasks.filter(task => !['DONE', 'DROPPED'].includes(task.status)).length) })}</p><ul className="mt-2 max-h-32 space-y-1 overflow-auto text-xs text-muted-foreground">{value.tasks.filter(task => !['DONE', 'DROPPED'].includes(task.status)).map(task => <li key={task.id}>{task.title}</li>)}</ul></div>}
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t('project.editor.confirmComplete')}</label>
     </>}
