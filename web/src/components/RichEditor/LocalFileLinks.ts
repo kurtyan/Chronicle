@@ -2,7 +2,7 @@ import { Extension } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node } from '@tiptap/pm/model'
-import { fileReferences } from '@/lib/localFiles'
+import { FILE_PATTERN_EVENT, fileReferences, readFilePattern } from '@/lib/localFiles'
 
 function decorate(doc: Node) {
   const items: Decoration[] = []
@@ -26,14 +26,31 @@ function decorate(doc: Node) {
 export const LocalFileLinks = Extension.create({
   name: 'localFileLinks',
   addProseMirrorPlugins() {
-    return [new Plugin<DecorationSet>({
+    return [new Plugin<{ pattern: string; decorations: DecorationSet }>({
       state: {
-        init: (_, state) => decorate(state.doc),
-        apply: (tr, value) => tr.docChanged ? decorate(tr.doc) : value,
+        init: (_, state) => ({ pattern: readFilePattern(), decorations: decorate(state.doc) }),
+        apply: (tr, value, _, state) => {
+          const pattern = readFilePattern()
+          if (tr.docChanged || pattern !== value.pattern || tr.getMeta('filePattern')) {
+            return { pattern, decorations: decorate(state.doc) }
+          }
+          return value
+        },
       },
       props: {
         attributes: { 'data-file-links': 'true' },
-        decorations(state) { return this.getState(state) },
+        decorations(state) { return this.getState(state)?.decorations },
+      },
+      view(editorView) {
+        const refresh = () => editorView.dispatch(editorView.state.tr.setMeta('filePattern', true))
+        window.addEventListener('storage', refresh)
+        window.addEventListener(FILE_PATTERN_EVENT, refresh)
+        return {
+          destroy() {
+            window.removeEventListener('storage', refresh)
+            window.removeEventListener(FILE_PATTERN_EVENT, refresh)
+          },
+        }
       },
     })]
   },

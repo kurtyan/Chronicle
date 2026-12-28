@@ -4,6 +4,7 @@ import { RichEditor } from '@/components/RichEditor'
 import { useI18n } from '@/i18n/context'
 import { format } from 'date-fns'
 import { taskEntryHtml } from '@/lib/proseHtml'
+import { useFilePattern } from '@/components/FilePattern'
 import { FileText, ZoomIn, ZoomOut, X, Trash2, Pin } from 'lucide-react'
 
 // Check if HTML content is effectively empty (no visible text)
@@ -150,6 +151,7 @@ function ImageViewer({ src, onClose }: ImageViewerProps) {
 
 export function TaskEntryBlock({ entry, onSave, onDelete, editing: externalEditing, onEditingChange, isNewEntry, onSubmit, onSilentSave, onChange, onFirstMeaningfulEdit, onPin, onAddToNote, initialContent, highlightTokens, highlightPlan, taskId }: TaskEntryBlockProps) {
   const { t, dateLocale } = useI18n()
+  const filePattern = useFilePattern()
   const [internalEditing, setInternalEditing] = useState(false)
   const [selectionToolbar, setSelectionToolbar] = useState<{ x: number; y: number; text: string } | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -610,7 +612,7 @@ export function TaskEntryBlock({ entry, onSave, onDelete, editing: externalEditi
           data-testid="entry-content"
           data-file-links
           className="text-sm prose prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-pre:my-2 opacity-90 group-hover:opacity-100 transition prose-mirror-display task-entry-prose"
-          dangerouslySetInnerHTML={{ __html: withCodeBlockWrapButtons(taskEntryHtml(convertImageSrcs(entry.content), highlightTokens)) }}
+          dangerouslySetInnerHTML={{ __html: withCodeBlockWrapButtons(taskEntryHtml(convertImageSrcs(entry.content), highlightTokens, { pattern: filePattern })) }}
         />
       </div>
       {selectionToolbar && (

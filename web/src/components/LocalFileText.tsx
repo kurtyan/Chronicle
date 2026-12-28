@@ -1,9 +1,11 @@
 import { useMemo, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { FileText } from 'lucide-react'
 import { fileReferences } from '@/lib/localFiles'
+import { useFilePattern } from '@/components/FilePattern'
 
 export function LocalFileText({ children }: { children: string }) {
-  const refs = fileReferences(children)
+  const pattern = useFilePattern()
+  const refs = fileReferences(children, pattern)
   if (!refs.length) return children
   const parts: ReactNode[] = []
   let offset = 0
@@ -17,7 +19,8 @@ export function LocalFileText({ children }: { children: string }) {
 
 // Native textareas cannot contain links. Keep the editable value and label intact.
 export function FileTextarea({ label, ...props }: ComponentPropsWithoutRef<'textarea'> & { label?: string; value: string }) {
-  const paths = useMemo(() => [...new Set(fileReferences(props.value).map(ref => ref.path))], [props.value])
+  const pattern = useFilePattern()
+  const paths = useMemo(() => [...new Set(fileReferences(props.value, pattern).map(ref => ref.path))], [props.value, pattern])
   const input = <textarea {...props} />
   return <div>
     {label ? <label className="flex flex-col gap-1.5 text-sm"><span className="font-medium">{label}</span>{input}</label> : input}

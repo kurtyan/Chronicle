@@ -4,6 +4,7 @@ import type { TaskEntry } from '@/types'
 import { TaskEntryBlock } from '@/components/TaskEntryBlock'
 import { Pin, Pencil, PinOff, ChevronDown, ChevronUp } from 'lucide-react'
 import { taskEntryHtml } from '@/lib/proseHtml'
+import { useFilePattern } from '@/components/FilePattern'
 
 interface PinnedSectionProps {
   entry: TaskEntry
@@ -22,6 +23,7 @@ function isHtmlEmpty(html: string): boolean {
 
 export function PinnedSection({ entry, taskId, onUpdate, onUnpin, highlightTokens, highlightActive = false }: PinnedSectionProps) {
   const { t } = useI18n()
+  const filePattern = useFilePattern()
   const [editing, setEditing] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('chronicle_pinned_collapsed') === '1')
 
@@ -92,7 +94,7 @@ export function PinnedSection({ entry, taskId, onUpdate, onUnpin, highlightToken
             <div
               data-file-links
               className="text-sm prose prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-pre:my-2 text-foreground prose-mirror-display task-entry-prose"
-              dangerouslySetInnerHTML={{ __html: taskEntryHtml(entry.content, highlightTokens) }}
+              dangerouslySetInnerHTML={{ __html: taskEntryHtml(entry.content, highlightTokens, { pattern: filePattern }) }}
             />
           )}
         </div>

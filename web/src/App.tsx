@@ -1,4 +1,5 @@
 import { LocalFilePreview } from '@/components/LocalFilePreview'
+import { FilePatternProvider } from '@/components/FilePattern'
 import { entityPath } from '@/services/projectApi'
 import { ProjectFeatureBoundary } from '@/components/Projects/ProjectFeatureBoundary'
 import { FolderKanban } from 'lucide-react'
@@ -1483,7 +1484,9 @@ function Layout() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Layout />
+      <FilePatternProvider>
+        <Layout />
+      </FilePatternProvider>
     </BrowserRouter>
   )
 }

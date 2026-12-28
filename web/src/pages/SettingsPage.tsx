@@ -1,4 +1,6 @@
 import { BtsSettingsPanel } from '@/components/BtsTickets'
+import { PrSettingsPanel } from '@/components/PrLinks'
+import { FileSettingsPanel } from '@/components/FilePattern'
 import { useMemo, useState, useEffect } from 'react'
 import { useI18n } from '../i18n/context'
 import { systemLocale } from '../i18n/locale'
@@ -63,6 +65,8 @@ type SettingsSectionId =
   | 'general.language'
   | 'general.workday'
   | 'general.bts'
+  | 'general.prs'
+  | 'general.files'
   | 'automation.autoAfk'
   | 'ai.provider'
   | 'ai.meetingExtraction'
@@ -1695,6 +1699,8 @@ export function SettingsPage() {
             description: 'Configure the day boundary used by reports.',
           },
           { id: 'general.bts', label: t('bts.title'), description: t('bts.description') },
+          { id: 'general.prs', label: t('pr.title'), description: t('pr.description') },
+          { id: 'general.files', label: t('file.title'), description: t('file.description') },
         ],
       },
       {
@@ -2119,6 +2125,10 @@ export function SettingsPage() {
         ) : null
       case 'general.bts':
         return <BtsSettingsPanel />
+      case 'general.prs':
+        return <PrSettingsPanel />
+      case 'general.files':
+        return <FileSettingsPanel />
       case 'general.workday':
         return <WorkdaySettingsSection dayOffset={dayOffset} setDayOffset={setDayOffset} />
       case 'automation.autoAfk':

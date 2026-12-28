@@ -1,5 +1,6 @@
 import { withLocalFileLinks } from '@/lib/localFiles'
 import { LocalFileText } from '@/components/LocalFileText'
+import { useFilePattern } from '@/components/FilePattern'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { useI18n } from '@/i18n/context'
@@ -45,6 +46,7 @@ function validateActivity(value: unknown, query: ProjectActivityQuery, message: 
 
 export function ProjectActivityPanel({ targetType, targetId, statistics, range, onOpenTask, onOpenNote }: ProjectActivityPanelProps) {
   const { t } = useI18n()
+  const filePattern = useFilePattern()
   const { duration, dateLabel, roleLabels } = useProjectLabels()
   const refresh = useProjectRefresh()
   const [retry, setRetry] = useState(0)
@@ -161,7 +163,7 @@ export function ProjectActivityPanel({ targetType, targetId, statistics, range, 
           <details className="mt-2 text-xs">
             <summary className="cursor-pointer text-muted-foreground">{t('project.activity.preview')}</summary>
             <div data-file-links className="prose-mirror-display mt-2 max-h-80 overflow-auto break-words rounded-md bg-muted/40 p-3 text-sm"
-              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(withLocalFileLinks(item.contentHtml, { stripNavigation: true }), {
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(withLocalFileLinks(item.contentHtml, { stripNavigation: true, pattern: filePattern }), {
                 // A readable excerpt has no live media, forms, CSS, or navigation.
                 // Open-source buttons above/below preserve the workspace context.
                 ALLOWED_TAGS: ['p', 'br', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'hr', 'a', 'figcaption'],

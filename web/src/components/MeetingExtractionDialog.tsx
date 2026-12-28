@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogBody, DialogTitle, DialogDes
 import { createMeeting, extractMeetingInBackground, fetchBackgroundTask, fetchTodos, getTaskById, submitTaskEntries } from '@/services/api'
 import type { MeetingExtractionResult, Task } from '@/types'
 import { extractTaskMentionIdsFromHtml, RichEditor } from '@/components/RichEditor'
+import { useFilePattern } from '@/components/FilePattern'
 import { meetingExtractSourceKey, useBackgroundTaskStore } from '@/stores/backgroundTaskStore'
 
 type Mode = 'record' | 'test'
@@ -35,6 +36,7 @@ export function MeetingExtractionDialog({
   initialExtracting,
   backgroundTaskId,
 }: Props) {
+  const filePattern = useFilePattern()
   const [step, setStep] = useState<'input' | 'confirm'>('input')
   const [rawContent, setRawContent] = useState(() => getStoredDraft(mode))
   const [result, setResult] = useState<MeetingExtractionResult | null>(null)
@@ -334,7 +336,7 @@ export function MeetingExtractionDialog({
                 <div
                   data-file-links={isTest ? undefined : true}
                   className="prose prose-sm max-w-none rounded-2xl border border-border/60 bg-muted/20 p-4 text-xs leading-5 min-h-[360px] overflow-auto"
-                  dangerouslySetInnerHTML={{ __html: taskEntryHtml(result.rawContent, undefined, { localFileLinks: !isTest }) }}
+                  dangerouslySetInnerHTML={{ __html: taskEntryHtml(result.rawContent, undefined, { localFileLinks: !isTest, pattern: filePattern }) }}
                 />
               </div>
             </div>
