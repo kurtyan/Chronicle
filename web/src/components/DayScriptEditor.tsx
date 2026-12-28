@@ -14,6 +14,7 @@ import { buildDayScriptActivityKey, findActiveBlock, isNewTaskHeaderText, parseD
 import { ChronicleImage, isTauri, resolveImageSrcsInEditor, uploadAndInsertImage } from '@/components/RichEditor'
 import { createSharedEditorExtensions } from '@/components/RichEditor/editorExtensions'
 import { normalizeLegacyCodeFirstListItems } from '@/lib/proseHtml'
+import { shouldAutoLinkEditorUrl } from '@/lib/localFiles'
 
 interface DayScriptEditorProps {
   value: DayScriptDocument['document']
@@ -374,6 +375,7 @@ export function DayScriptEditor({ value, blocks: savedBlocks, tasks, scriptDate,
       FocusLineDecorations,
       TaskLink.configure({
         openOnClick: false,
+        shouldAutoLink: shouldAutoLinkEditorUrl,
       }),
       Placeholder.configure({
         placeholder: '09:30-09:50 @Task title ✅',

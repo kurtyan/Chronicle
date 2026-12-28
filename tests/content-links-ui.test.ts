@@ -199,6 +199,53 @@ test('Notes browser preview renders selected Markdown locally and rejects a diff
   await expect(editor).toHaveText('Read "~/docs/file name.md"')
 })
 
+async function pastePlainText(editor: ReturnType<Page['locator']>, text: string) {
+  await editor.evaluate((element, value) => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/plain', value)
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }))
+  }, text)
+}
+
+test('pasted .md paths stay local file links and real https URLs still autolink', async ({ page }) => {
+  const mdPath = '/Users/kuyan/IdeaProjects/Chronicle/AGENTS.md'
+  const longPath = '/Users/kuyan/IdeaProjects/agent-workspace/2026-12-27-admin-jsonl-adhoc-trigger-design/button-agent-trigger-round-2-implementation-plan.md'
+  const prUrl = 'https://coupang.ghe.com/coupang/open_auto_mapping/pull/479'
+  const date = '2099-10-21'
+  await page.goto('/today?date=' + date + '&lang=en')
+  const focus = page.locator('.day-script-editor.ProseMirror')
+  await focus.click()
+  await pastePlainText(focus, `${mdPath}\n${longPath}\n${prUrl}`)
+  await expect(focus.locator('[data-local-file]')).toHaveText([mdPath, longPath])
+  await expect(focus.locator('a[href="http://AGENTS.md"], a[href="http://button-agent-trigger-round-2-implementation-plan.md"]')).toHaveCount(0)
+  await expect(focus.locator(`a[href="${prUrl}"]`)).toHaveCount(1)
+  const save = page.waitForResponse(r => r.url().endsWith('/api/day-scripts/' + date) && r.request().method() === 'PUT')
+  await page.keyboard.press('Meta+s')
+  await save
+  await page.reload()
+  await expect(focus.locator('[data-local-file]')).toHaveText([mdPath, longPath])
+  await expect(focus.locator('a[href="http://AGENTS.md"]')).toHaveCount(0)
+
+  const existing = await task(page, '<p>placeholder</p>')
+  await openTask(page, existing.title)
+  const log = page.locator('[data-rich-editor] .ProseMirror').last()
+  await log.click()
+  await pastePlainText(log, mdPath)
+  await expect(log.locator('[data-local-file]')).toHaveText(mdPath)
+  await expect(log.locator('a[href="http://AGENTS.md"]')).toHaveCount(0)
+})
+
+test('a saved .md path whose leaf was autolinked still opens as one local file', async ({ page }) => {
+  const mdPath = '/Users/kuyan/IdeaProjects/Chronicle/AGENTS.md'
+  const existing = await task(page, `<p>/Users/kuyan/IdeaProjects/Chronicle/<a href="http://AGENTS.md">AGENTS.md</a></p>`)
+  await openTask(page, existing.title)
+  const entry = page.getByTestId('entry-content')
+  await expect(entry.locator('[data-local-file]')).toHaveAttribute('data-local-file', mdPath)
+  await expect(entry.locator('a[href="http://AGENTS.md"]')).toHaveCount(0)
+  await entry.locator('[data-local-file]').click()
+  await expect(page.getByTestId('local-file-preview')).toContainText(mdPath)
+})
+
 test('Focus recognizes paths while editing, saves plain text and previews the file after reload', async ({ page }) => {
   const date = '2099-10-13'
   await page.goto('/today?date=' + date + '&lang=en')

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { extractTickets, validateBts, DEFAULT_BTS_PATTERN } from '../web/src/lib/bts'
 import { extractPrs, validatePr, DEFAULT_PR_PATTERN, prLabel } from '../web/src/lib/prs'
-import { DEFAULT_FILE_PATTERN, fileReferences, localPath, validateFilePattern } from '../web/src/lib/localFiles'
+import { DEFAULT_FILE_PATTERN, fileReferences, isFilenameAutolink, localPath, shouldAutoLinkEditorUrl, validateFilePattern } from '../web/src/lib/localFiles'
 
 test('only complete ticket URLs are collected, deduplicated and preserved including the project key', () => {
   const url = 'https://bts.company.net/AADE-6613'
@@ -60,4 +60,15 @@ test('IdeaProjects paths match after Chinese text and editor line numbers', () =
   expect(validateFilePattern('[')).toBeTruthy()
   expect(validateFilePattern('.*')).toBeTruthy()
   expect(fileReferences('/Users/kuyan/IdeaProjects/foo.ts', DEFAULT_FILE_PATTERN).map(r => r.path)).toEqual(['/Users/kuyan/IdeaProjects/foo.ts'])
+})
+test('filename autolinks stay out of editor URL detection while real hosts still link', () => {
+  expect(shouldAutoLinkEditorUrl('AGENTS.md')).toBe(false)
+  expect(shouldAutoLinkEditorUrl('button-agent-trigger-round-2-implementation-plan.md')).toBe(false)
+  expect(shouldAutoLinkEditorUrl('script.py')).toBe(false)
+  expect(shouldAutoLinkEditorUrl('/Users/kuyan/IdeaProjects/Chronicle/AGENTS.md')).toBe(false)
+  expect(shouldAutoLinkEditorUrl('https://coupang.ghe.com/coupang/open_auto_mapping/pull/479')).toBe(true)
+  expect(shouldAutoLinkEditorUrl('example.com')).toBe(true)
+  expect(isFilenameAutolink('http://AGENTS.md', 'AGENTS.md')).toBe(true)
+  expect(isFilenameAutolink('https://example.com', 'example.com')).toBe(false)
+  expect(isFilenameAutolink('https://coupang.ghe.com/coupang/open_auto_mapping/pull/479', 'https://coupang.ghe.com/coupang/open_auto_mapping/pull/479')).toBe(false)
 })

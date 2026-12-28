@@ -16,6 +16,46 @@ export function validateFilePattern(pattern: string) {
   return validateUrlPattern(pattern, 'file.invalid')
 }
 
+// linkify treats many filename suffixes as URL hosts, including .md and .py.
+// Keep website TLDs such as .com/.io/.dev autolinked when the user omitted https://.
+const FILE_AUTOLINK_EXT = /\.(?:md|markdown|mdx|py|pyi|rs|java|class|jar|kt|kts|swift|go|rb|php|c|h|cc|cpp|hpp|cs|m|mm|sh|bash|zsh|fish|ps1|bat|cmd|json|ya?ml|toml|xml|html?|css|scss|less|sql|txt|csv|tsv|log|lock|env|ini|cfg|conf|properties|gradle|plist|proto|graphql|wasm|map|zip|gz|tgz|tar|bz2|7z|rar|pdf|png|jpe?g|gif|webp|svg|ico|mov|mp4|mp3|wav|dmg|pkg|apk|ipa|app|exe|dll|dylib|so|a|o|bin|iso|docx?|xlsx?|pptx?|pages|numbers|key|rtf|odt|sqlite|db|patch|diff|vue|svelte|canvas)$/i
+
+export function isProtocolLessFilename(value: string) {
+  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value)) return false
+  if (/^(?:~?\/(?!\/)|[a-z]:[\\/]|file:)/i.test(value)) return FILE_AUTOLINK_EXT.test(value.split(/[\\/]/).pop() || '')
+  const host = value.split(/[/?#]/)[0]
+  return !!host && host.includes('.') && FILE_AUTOLINK_EXT.test(host)
+}
+
+export function shouldAutoLinkEditorUrl(url: string) {
+  if (isProtocolLessFilename(url)) return false
+  const hasProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(url)
+  const hasMaybeProtocol = /^[a-z][a-z0-9+.-]*:/i.test(url)
+  if (hasProtocol || hasMaybeProtocol && !url.includes('@')) return true
+  const urlWithoutUserinfo = url.includes('@') ? url.split('@').pop()! : url
+  const hostname = urlWithoutUserinfo.split(/[/?#:]/)[0]
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || !/\./.test(hostname)) return false
+  return true
+}
+
+export function isFilenameAutolink(href: string | null | undefined, text: string) {
+  if (!href) return false
+  const label = text.trim()
+  if (!label || /\s/.test(label) || !isProtocolLessFilename(label)) return false
+  let decoded = href
+  try { decoded = decodeURI(href) } catch { /* keep the raw href */ }
+  const normalized = decoded.replace(/\/$/, '')
+  if (!/^https?:\/\//i.test(normalized)) return false
+  return normalized.replace(/^https?:\/\//i, '').toLowerCase() === label.toLowerCase()
+}
+
+export function unwrapFilenameAutolinks(root: ParentNode) {
+  for (const anchor of Array.from(root.querySelectorAll('a[href]'))) {
+    if (!isFilenameAutolink(anchor.getAttribute('href'), anchor.textContent || '')) continue
+    anchor.replaceWith(...Array.from(anchor.childNodes))
+  }
+}
+
 export function saveFilePattern(pattern: string) {
   localStorage.setItem(FILE_KEY, pattern)
   window.dispatchEvent(new Event(FILE_PATTERN_EVENT))
@@ -80,11 +120,15 @@ export function fileReferences(text: string, pattern = readFilePattern()): FileR
 }
 
 export function withLocalFileLinks(html: string, { stripNavigation = false, pattern = readFilePattern() } = {}) {
-  if (!html.includes('/') && !html.includes('\\')) return html
+  const maybeAutolink = /<a\b/i.test(html)
+  if (!maybeAutolink && !html.includes('/') && !html.includes('\\')) return html
   const rule = fileRule(pattern)
-  if (!rule) return html
   const template = document.createElement('template')
   template.innerHTML = html
+  unwrapFilenameAutolinks(template.content)
+  template.content.normalize()
+  if (!rule) return template.innerHTML
+  if (!template.innerHTML.includes('/') && !template.innerHTML.includes('\\')) return template.innerHTML
   // Ignore data attributes copied from other documents. Only detected paths are interactive.
   template.content.querySelectorAll('[data-local-file]').forEach(el => el.removeAttribute('data-local-file'))
   // Preserve local link labels even in activity excerpts where href is stripped.

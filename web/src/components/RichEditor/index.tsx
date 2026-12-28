@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import type { Task } from '@/types'
 import { createSharedEditorExtensions } from '@/components/RichEditor/editorExtensions'
 import { normalizeLegacyCodeFirstListItems } from '@/lib/proseHtml'
+import { shouldAutoLinkEditorUrl } from '@/lib/localFiles'
 
 /** Detect Tauri environment */
 export function isTauri(): boolean {
@@ -360,6 +361,7 @@ function RichEditorInner({
     ChronicleLink.configure({
       openOnClick: false,
       protocols: ['file'],
+      shouldAutoLink: shouldAutoLinkEditorUrl,
     }),
 	    Placeholder.configure({
 	      placeholder: placeholder ?? t('editor.placeholder'),
