@@ -1551,7 +1551,7 @@ export function TodayPage() {
     <div className="relative flex h-full min-h-0 flex-col">
       <div ref={splitContainerRef} className="flex min-h-0 flex-1">
         <section
-          data-file-preview-host
+          data-file-preview-from
           className="flex min-h-0 min-w-0 shrink-0 flex-col bg-background"
           style={{ width: `${leftPanePercent}%` }}
         >
@@ -1674,7 +1674,7 @@ export function TodayPage() {
           <div className="absolute left-1/2 top-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border transition-colors group-hover:bg-primary group-focus:bg-primary" />
         </div>
 
-        <section ref={taskDetailContainerRef} data-file-preview-host className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <section ref={taskDetailContainerRef} data-file-preview-host data-testid="today-task-pane" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <FindBar
             open={showFindBar}
             onClose={() => { setShowFindBar(false); setFindTokens([]) }}

@@ -60,8 +60,12 @@ test('Report week view generates, persists, copies, and regenerates a weekly rep
 
     await page.goto('/report?lang=zh-CN')
     await page.getByRole('button', { name: '周', exact: true }).click()
-    const panel = page.getByTestId('weekly-report-panel')
-    await expect(panel).toBeVisible()
+    await expect(page.getByTestId('weekly-report-open')).toBeVisible()
+    await expect(page.getByTestId('weekly-report-dialog')).toHaveCount(0)
+    await expect(page.getByTestId('weekly-report-overview')).toHaveCount(0)
+    await page.getByTestId('weekly-report-open').click()
+    const dialog = page.getByTestId('weekly-report-dialog')
+    await expect(dialog).toBeVisible()
     await expect(page.getByTestId('weekly-report-range')).toBeVisible()
     await page.getByTestId('weekly-report-generate').click()
     await expect(page.getByTestId('weekly-report-confirm')).toBeVisible()
@@ -70,7 +74,8 @@ test('Report week view generates, persists, copies, and regenerates a weekly rep
     await expect(page.getByTestId('weekly-report-overview')).toContainText(title, { timeout: 15_000 })
     await expect(page.getByTestId('weekly-report-overview')).toContainText('https://bts.company.net/AADE-2002')
     await expect(page.getByTestId('weekly-report-overview')).toContainText('https://github.com/acme/app/pull/34')
-    await expect(page.getByTestId('weekly-report-markdown')).toContainText('本周完成')
+    await expect(page.getByTestId('weekly-report-markdown').getByRole('heading', { name: '本周完成' })).toBeVisible()
+    await expect(page.getByTestId('weekly-report-markdown')).not.toContainText('## 本周完成')
 
     const weekStart = await page.evaluate(() => {
       const monday = new Date()
@@ -87,13 +92,16 @@ test('Report week view generates, persists, copies, and regenerates a weekly rep
 
     await page.reload()
     await page.getByRole('button', { name: '周', exact: true }).click()
-    await expect(page.getByTestId('weekly-report-markdown')).toContainText(title)
+    await expect(page.getByTestId('weekly-report-dialog')).toHaveCount(0)
+    await page.getByTestId('weekly-report-open').click()
+    await expect(page.getByTestId('weekly-report-overview')).toContainText(title)
     await page.getByTestId('weekly-report-copy').click()
     await expect(page.getByTestId('weekly-report-copy')).toContainText(/已复制|Copied/)
 
     await page.request.post(`/api/tasks/${task.id}/logs`, { data: { type: 'log', content: '<p>又补了一条本周记录</p>' } })
     await page.reload()
     await page.getByRole('button', { name: '周', exact: true }).click()
+    await page.getByTestId('weekly-report-open').click()
     await expect(page.getByText('任务记录已变化，当前周报仍是上次保存的快照。')).toBeVisible()
     await page.getByTestId('weekly-report-regenerate').click()
     await page.getByTestId('weekly-report-confirm-generate').click()

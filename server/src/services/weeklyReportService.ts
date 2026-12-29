@@ -164,8 +164,8 @@ function escapeCell(value: string): string {
 
 function assembleMarkdown(weekStart: string, rangeStart: number, rangeEnd: number, overview: WeeklyReportOverviewRow[], narrativeMarkdown: string): string {
   const rows = overview.map((row) => {
-    const bts = row.bts.length > 0 ? row.bts.join('<br>') : '—'
-    const prs = row.prs.length > 0 ? row.prs.join('<br>') : '—'
+    const bts = row.bts.length > 0 ? row.bts.join(' · ') : '—'
+    const prs = row.prs.length > 0 ? row.prs.join(' · ') : '—'
     return `| ${escapeCell(`${row.taskId} ${row.title}`)} | ${escapeCell(bts)} | ${escapeCell(prs)} | ${escapeCell(row.summary)} |`
   })
   return [

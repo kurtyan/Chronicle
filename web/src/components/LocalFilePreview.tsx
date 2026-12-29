@@ -35,8 +35,19 @@ function previewHosts(modal: boolean) {
   return hosts.length ? hosts : [...document.querySelectorAll<HTMLElement>('main')]
 }
 
+function overlayHostForLink(link: Element, modal: boolean) {
+  if (modal) return link.closest('[role="dialog"]') as HTMLElement | null
+  const host = link.closest('[data-file-preview-host]') as HTMLElement | null
+  if (host) return host
+  // Focus sits beside the task page. File links there should cover the task page, not the editor.
+  if (link.closest('[data-file-preview-from]')) {
+    return document.querySelector<HTMLElement>('[data-file-preview-host]')
+  }
+  return document.querySelector('main')
+}
+
 function previewHostIndex(link: Element, modal: boolean) {
-  const host = (modal ? link.closest('[role="dialog"]') : link.closest('[data-file-preview-host]') || document.querySelector('main')) as HTMLElement | null
+  const host = overlayHostForLink(link, modal)
   const index = host ? previewHosts(modal).indexOf(host) : -1
   return index >= 0 ? index : 0
 }

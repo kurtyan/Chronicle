@@ -609,6 +609,8 @@ export function ReportPage() {
             ))}
           </div>
 
+          {timeView === 'week' && <WeeklyReportPanel selectedDate={selectedDate} />}
+
           {/* Date navigation */}
           <div className="flex items-center gap-2">
             <button className="p-1 rounded hover:bg-muted transition" onClick={navigateLeft}>
@@ -660,8 +662,6 @@ export function ReportPage() {
         <ProjectFeatureBoundary label={t('projectShell.investmentTitle')} resetKey={projectStatistics}>
           <ProjectWorkDistribution statistics={projectStatistics} error={projectStatisticsError} />
         </ProjectFeatureBoundary>
-
-        {timeView === 'week' && <WeeklyReportPanel selectedDate={selectedDate} />}
 
         {/* Stats row with expandable list */}
         <div className="border rounded-lg">
