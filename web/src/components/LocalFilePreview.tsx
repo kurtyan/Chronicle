@@ -194,30 +194,33 @@ export function LocalFilePreview() {
   const [rect, setRect] = useState<HostRect>({ top: 0, left: 0, width: 0, height: 0 })
   const [contentWidth, setContentWidth] = useState(CONTENT_WIDTH_DEFAULT)
   const close = () => setSelection(undefined)
-  useEffect(() => { setSelection(undefined) }, [pathname])
+  // Close before the next page paints. A markdown preview left mounted across
+  // navigation can otherwise keep mutating the document and freeze the UI.
+  useLayoutEffect(() => { setSelection(undefined) }, [pathname])
   useEffect(() => {
     fetchFilePreviewContentWidth().then(width => setContentWidth(clampContentWidth(width))).catch(() => {})
   }, [])
   useLayoutEffect(() => {
     if (!selection) return
-    const update = () => setRect(prev => {
-      const next = readHostRect(selection.modal, selection.hostIndex)
-      return prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height ? prev : next
-    })
+    const update = () => {
+      const hosts = previewHosts(selection.modal)
+      const host = hosts[selection.hostIndex] ?? hosts[0]
+      if (!host?.isConnected) {
+        setSelection(undefined)
+        return
+      }
+      setRect(prev => {
+        const next = readHostRect(selection.modal, selection.hostIndex)
+        return prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height ? prev : next
+      })
+    }
     update()
     const observer = new ResizeObserver(update)
-    const watch = () => {
-      previewHosts(selection.modal).forEach(host => observer.observe(host))
-      update()
-    }
-    watch()
-    const mutations = new MutationObserver(watch)
-    mutations.observe(document.body, { childList: true, subtree: true })
+    previewHosts(selection.modal).forEach(host => observer.observe(host))
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
     return () => {
       observer.disconnect()
-      mutations.disconnect()
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }

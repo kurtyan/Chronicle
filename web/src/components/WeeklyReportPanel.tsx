@@ -111,6 +111,13 @@ export function WeeklyReportPanel({ selectedDate }: { selectedDate: Date }) {
 
   const snapshot = view?.snapshot ?? null
   const busy = generating || Boolean(runningTask)
+  const linkHref = (value: string) => value.replace(/（历史）$/, '')
+  const renderLinks = (urls: string[]) => urls.length === 0 ? '—' : urls.map((url, index) => (
+    <span key={url}>
+      {index > 0 ? ', ' : ''}
+      <a className="text-primary underline underline-offset-2 break-all" href={linkHref(url)} target="_blank" rel="noreferrer">{url}</a>
+    </span>
+  ))
 
   return (
     <>
@@ -132,7 +139,7 @@ export function WeeklyReportPanel({ selectedDate }: { selectedDate: Date }) {
           setError('')
         }
       }}>
-        <DialogContent className="max-h-[85vh] sm:max-w-4xl" data-testid="weekly-report-dialog">
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-4xl" data-testid="weekly-report-dialog">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Bot className="h-4 w-4" />
@@ -147,7 +154,7 @@ export function WeeklyReportPanel({ selectedDate }: { selectedDate: Date }) {
               <p className="text-xs text-amber-600">{t('report.weeklyStale')}</p>
             )}
           </DialogHeader>
-          <DialogBody className="min-h-0 overflow-y-auto">
+          <DialogBody className="min-h-0 flex-1 overflow-y-auto">
             {confirm && view ? (
               <div className="space-y-3" data-testid="weekly-report-confirm">
                 <h3 className="text-sm font-semibold">{t('report.weeklyConfirmTitle')}</h3>
@@ -169,6 +176,23 @@ export function WeeklyReportPanel({ selectedDate }: { selectedDate: Date }) {
                 )}
                 {snapshot && (
                   <div className="space-y-3">
+                    <div className="flex justify-end">
+                      <button className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" onClick={() => setShowSource((value) => !value)}>
+                        {showSource ? t('report.weeklyShowRendered') : t('report.weeklyShowSource')}
+                      </button>
+                    </div>
+                    {showSource ? (
+                      <textarea
+                        readOnly
+                        data-testid="weekly-report-markdown"
+                        value={snapshot.reportMarkdown}
+                        className="min-h-[320px] w-full resize-y rounded-md border bg-background p-3 font-mono text-sm leading-6 outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    ) : (
+                      <div data-testid="weekly-report-markdown">
+                        <MarkdownView markdown={snapshot.narrativeMarkdown || snapshot.reportMarkdown} className="min-h-[240px] rounded-md border bg-background p-4 text-sm leading-6" />
+                      </div>
+                    )}
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-sm" data-testid="weekly-report-overview">
                         <thead>
@@ -190,31 +214,14 @@ export function WeeklyReportPanel({ selectedDate }: { selectedDate: Date }) {
                                 <div className="font-medium">{row.title}</div>
                                 <div className="font-mono text-xs text-muted-foreground">{row.taskId}</div>
                               </td>
-                              <td className="py-2 pr-3 text-xs break-all">{row.bts.length > 0 ? row.bts.join(', ') : '—'}</td>
-                              <td className="py-2 pr-3 text-xs break-all">{row.prs.length > 0 ? row.prs.join(', ') : '—'}</td>
+                              <td className="py-2 pr-3 text-xs">{renderLinks(row.bts)}</td>
+                              <td className="py-2 pr-3 text-xs">{renderLinks(row.prs)}</td>
                               <td className="py-2">{row.summary}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                    <div className="flex justify-end">
-                      <button className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" onClick={() => setShowSource((value) => !value)}>
-                        {showSource ? t('report.weeklyShowRendered') : t('report.weeklyShowSource')}
-                      </button>
-                    </div>
-                    {showSource ? (
-                      <textarea
-                        readOnly
-                        data-testid="weekly-report-markdown"
-                        value={snapshot.reportMarkdown}
-                        className="min-h-[320px] w-full resize-y rounded-md border bg-background p-3 font-mono text-sm leading-6 outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    ) : (
-                      <div data-testid="weekly-report-markdown">
-                        <MarkdownView markdown={snapshot.narrativeMarkdown || snapshot.reportMarkdown} className="min-h-[240px] rounded-md border bg-background p-4 text-sm leading-6" />
-                      </div>
-                    )}
                   </div>
                 )}
               </>

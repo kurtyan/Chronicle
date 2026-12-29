@@ -337,6 +337,36 @@ test('Focus recognizes paths while editing, saves plain text and previews the fi
   expect(Math.abs(overlay!.height - before!.height)).toBeLessThan(2)
 })
 
+test('Focus markdown preview closes and leaves Notes and Report usable', async ({ page }) => {
+  const date = '2099-10-14'
+  await page.goto('/today?date=' + date + '&lang=en')
+  await page.evaluate(() => {
+    Object.assign(window, {
+      __TAURI__: { core: { convertFileSrc: (path: string) => '/fixtures' + path } },
+      __TAURI_INTERNALS__: { invoke: async () => null },
+    })
+  })
+  await page.route('**/fixtures/**', async route => {
+    await route.fulfill({ body: '# Preview title\n\n' + 'Paragraph about /tmp/nested.md\n\n'.repeat(400) })
+  })
+  const editor = page.locator('.day-script-editor.ProseMirror')
+  await editor.click()
+  await page.keyboard.insertText('Read /tmp/focus-preview.md')
+  await page.keyboard.press('Meta+s')
+  await editor.locator('[data-local-file="/tmp/focus-preview.md"]').click()
+  const preview = page.getByTestId('local-file-preview')
+  await expect(preview.getByRole('heading', { name: 'Preview title' })).toBeVisible()
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  await expect(page).toHaveURL(/\/notes/)
+  await expect(preview).toHaveCount(0)
+  await expect(page.getByText('Select or create a note.')).toBeVisible()
+  expect(await page.evaluate(() => location.pathname)).toBe('/notes')
+  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await expect(page).toHaveURL(/\/report/)
+  await expect(page.getByRole('heading', { name: 'Work Report' })).toBeVisible()
+  expect(await page.evaluate(() => location.pathname)).toBe('/report')
+})
+
 test('a home-relative path resolves to the desktop home only when clicked', async ({ page }) => {
   const existing = await task(page, '<p>Read ~/Documents/记录.md</p>')
   await openTask(page, existing.title)

@@ -18,7 +18,7 @@ async function startMockLlm() {
               taskId: task.taskId,
               summary: `已整理 ${task.title} 的本周进展。`,
             })),
-            narrativeMarkdown: '## 本周完成\n已根据本周记录写出周报。',
+            narrativeMarkdown: '## 本周总结\n已根据本周记录写出周报。\n\n## 下周待办\n继续跟进未完成事项。',
           })
         : JSON.stringify({ latestProgress: '已记录本周进展。', nextStep: '', recommendedNextStep: '' })
       res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -54,6 +54,9 @@ test('Report week view generates, persists, copies, and regenerates a weekly rep
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {})
     const title = `WeeklyUI-${Date.now()}`
     const task = await createLoggedTask(page, title, '<p>完成本周验证 https://bts.company.net/AADE-2002 https://github.com/acme/app/pull/34</p>')
+    for (let i = 0; i < 8; i++) {
+      await createLoggedTask(page, `${title}-extra-${i}`, `<p>补充本周记录 ${i} https://bts.company.net/AADE-21${i}0</p>`)
+    }
     await page.request.put('/api/settings/llm', {
       data: { ...original, baseUrl: mock.baseUrl, model: 'weekly-ui-model', timeoutMs: 5000 },
     })
@@ -72,10 +75,24 @@ test('Report week view generates, persists, copies, and regenerates a weekly rep
     await expect(page.getByTestId('weekly-report-confirm-range')).toContainText('~')
     await page.getByTestId('weekly-report-confirm-generate').click()
     await expect(page.getByTestId('weekly-report-overview')).toContainText(title, { timeout: 15_000 })
-    await expect(page.getByTestId('weekly-report-overview')).toContainText('https://bts.company.net/AADE-2002')
-    await expect(page.getByTestId('weekly-report-overview')).toContainText('https://github.com/acme/app/pull/34')
-    await expect(page.getByTestId('weekly-report-markdown').getByRole('heading', { name: '本周完成' })).toBeVisible()
-    await expect(page.getByTestId('weekly-report-markdown')).not.toContainText('## 本周完成')
+    const btsLink = page.getByTestId('weekly-report-overview').getByRole('link', { name: 'https://bts.company.net/AADE-2002' })
+    const prLink = page.getByTestId('weekly-report-overview').getByRole('link', { name: 'https://github.com/acme/app/pull/34' })
+    await expect(btsLink).toHaveAttribute('href', 'https://bts.company.net/AADE-2002')
+    await expect(prLink).toHaveAttribute('href', 'https://github.com/acme/app/pull/34')
+    const summaryHeading = page.getByTestId('weekly-report-markdown').getByRole('heading', { name: '本周总结' })
+    const nextHeading = page.getByTestId('weekly-report-markdown').getByRole('heading', { name: '下周待办' })
+    await expect(summaryHeading).toBeVisible()
+    await expect(nextHeading).toBeVisible()
+    await expect(page.getByTestId('weekly-report-markdown')).not.toContainText('## 本周总结')
+    const summaryBox = await summaryHeading.boundingBox()
+    const tableBox = await page.getByTestId('weekly-report-overview').boundingBox()
+    expect(summaryBox && tableBox && summaryBox.y < tableBox.y).toBeTruthy()
+    await page.context().route('https://bts.company.net/**', route => route.fulfill({ body: 'ticket' }))
+    const opened = page.waitForEvent('popup')
+    await btsLink.click()
+    const popup = await opened
+    await expect(popup).toHaveURL('https://bts.company.net/AADE-2002')
+    await popup.close()
 
     const weekStart = await page.evaluate(() => {
       const monday = new Date()
