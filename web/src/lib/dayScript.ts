@@ -152,6 +152,33 @@ export function parseDayScriptDocument(document: JsonNode | null | undefined): P
   return blocks
 }
 
+export function dayScriptUrlSources(document: Record<string, any> | null | undefined): string[] {
+  const texts: string[] = []
+  const hrefs: string[] = []
+  const visit = (node: JsonNode | null | undefined) => {
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'hardBreak') {
+      texts.push('\n')
+      return
+    }
+    if (node.type === 'text') {
+      if (node.text) texts.push(node.text)
+      for (const mark of node.marks ?? []) {
+        const href = typeof mark.attrs?.href === 'string' ? mark.attrs.href : ''
+        if (href) hrefs.push(href)
+      }
+      return
+    }
+    for (const child of node.content ?? []) visit(child)
+    if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'blockquote' || node.type === 'listItem') {
+      texts.push('\n')
+    }
+  }
+  visit(document as JsonNode)
+  const text = texts.join('').trim()
+  return text || hrefs.length ? [text, ...hrefs] : []
+}
+
 export function findActiveBlock(blocks: Array<Pick<DayScriptBlock, 'startTime' | 'endTime'>>, now: Date): number {
   const currentMinutes = now.getHours() * 60 + now.getMinutes()
   return blocks.findIndex((block) => {

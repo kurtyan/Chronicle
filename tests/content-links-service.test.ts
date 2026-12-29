@@ -1,7 +1,24 @@
 import { test, expect } from '@playwright/test'
 import { extractTickets, validateBts, DEFAULT_BTS_PATTERN } from '../web/src/lib/bts'
+import { dayScriptUrlSources } from '../web/src/lib/dayScript'
 import { extractPrs, validatePr, DEFAULT_PR_PATTERN, prLabel } from '../web/src/lib/prs'
 import { DEFAULT_FILE_PATTERN, fileReferences, isFilenameAutolink, localPath, shouldAutoLinkEditorUrl, validateFilePattern } from '../web/src/lib/localFiles'
+
+test('Focus document sources keep plain URLs and link hrefs without task mentions', () => {
+  const sources = dayScriptUrlSources({
+    type: 'doc',
+    content: [{
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'https://bts.company.net/AADE-6613 ' },
+        { type: 'text', text: 'repo#42', marks: [{ type: 'link', attrs: { href: 'https://github.com/acme/app/pull/42' } }] },
+        { type: 'text', text: ' @task', marks: [{ type: 'link', attrs: { href: '/today?task=T0000000001', taskId: 'T0000000001' } }] },
+      ],
+    }],
+  })
+  expect(extractTickets(DEFAULT_BTS_PATTERN, sources)).toEqual(['https://bts.company.net/AADE-6613'])
+  expect(extractPrs(DEFAULT_PR_PATTERN, sources)).toEqual(['https://github.com/acme/app/pull/42'])
+})
 
 test('only complete ticket URLs are collected, deduplicated and preserved including the project key', () => {
   const url = 'https://bts.company.net/AADE-6613'
