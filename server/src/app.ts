@@ -26,6 +26,7 @@ import { createSSEStream, broadcastEvent } from './services/eventBus'
 import { testTaskSummaryPrompt } from './services/taskContextService'
 import { AfkCutoffConflictError, WorkSessionConflictError } from './services/taskService'
 import { buildPlanTodayDraft, generateDailySummary, getDailySummaryCache } from './services/dayScriptLlmService'
+import { generateWeeklyReport, getWeeklyReportView, mondayDateKey } from './services/weeklyReportService'
 import {
   hideWorkOverviewSignal,
   isWorkOverviewHidableSignalSourceType,
@@ -1023,6 +1024,65 @@ app.post('/api/day-scripts/:date/daily-summary/background', async (c) => {
     return c.json(task, 202)
   } catch (err: any) {
     return c.json({ error: err?.message || 'Daily summary failed' }, 400)
+  }
+})
+
+app.get('/api/reports/weekly', async (c) => {
+  try {
+    const weekStart = c.req.query('weekStart') || mondayDateKey(new Date())
+    return c.json(getWeeklyReportView(weekStart, {
+      btsPattern: c.req.query('btsPattern'),
+      prPattern: c.req.query('prPattern'),
+    }))
+  } catch (err: any) {
+    return c.json({ error: err?.message || 'Weekly report lookup failed' }, 400)
+  }
+})
+
+app.post('/api/reports/weekly', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}))
+    const weekStart = typeof body.weekStart === 'string' && body.weekStart ? body.weekStart : mondayDateKey(new Date())
+    return c.json(await generateWeeklyReport({
+      weekStart,
+      btsPattern: typeof body.btsPattern === 'string' ? body.btsPattern : undefined,
+      prPattern: typeof body.prPattern === 'string' ? body.prPattern : undefined,
+      refresh: Boolean(body.refresh),
+      mode: body.mode === 'test' ? 'test' : 'record',
+    }))
+  } catch (err: any) {
+    return c.json({ error: err?.message || 'Weekly report failed' }, 400)
+  }
+})
+
+app.post('/api/reports/weekly/background', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}))
+    const weekStart = typeof body.weekStart === 'string' && body.weekStart ? body.weekStart : mondayDateKey(new Date())
+    const sourceKey = `weekly_report:${weekStart}`
+    const running = getRunningBackgroundTaskBySource('weekly_report', sourceKey)
+    if (running) return c.json(running, 202)
+    const settings = getLlmSettings()
+    const task = createOrReuseRunningTask({
+      type: 'weekly_report',
+      sourceKey,
+      title: `Weekly report: ${weekStart}`,
+      meta: { weekStart },
+      timeoutAt: Date.now() + settings.timeoutMs + 10000,
+    })
+    emitBackgroundTask(task)
+    void generateWeeklyReport({
+      weekStart,
+      btsPattern: typeof body.btsPattern === 'string' ? body.btsPattern : undefined,
+      prPattern: typeof body.prPattern === 'string' ? body.prPattern : undefined,
+      refresh: Boolean(body.refresh),
+      mode: 'record',
+    })
+      .then((result) => emitBackgroundTask(finishBackgroundTask(task.id, result)))
+      .catch((err: any) => emitBackgroundTask(failBackgroundTask(task.id, err?.message || 'Weekly report failed')))
+    return c.json(task, 202)
+  } catch (err: any) {
+    return c.json({ error: err?.message || 'Weekly report failed' }, 400)
   }
 })
 

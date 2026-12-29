@@ -1,7 +1,7 @@
 import axios from 'axios'
 import type { AxiosInstance } from 'axios'
 import type { ApiInterface } from './apiTypes'
-import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskEntry, TaskLogDraft, AgentConversation, WorkSession, AfkTransitionResult, SearchResult, TaskExtraInfo, AfkEvent, LlmSettings, MeetingExtractionResult, CreateMeetingRequest, DayScriptBlock, DayScriptDocument, SaveDayScriptResult, SubmitDayScriptProgressResult, TaskProgressContext, TaskSummaryTestResult, DayScriptFocusActivity, DayScriptExecutionRecord, DailySummaryResult, DailySummaryCacheResult, PlanTodayDraftResult, BackgroundTask, BackgroundTaskStatus, WorkOverviewHiddenSignal, WorkOverviewHidableSignalSourceType, Note, CreateNoteRequest, UpdateNoteRequest, NoteSearchResult, GlobalSearchResponse } from '@/types'
+import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskEntry, TaskLogDraft, AgentConversation, WorkSession, AfkTransitionResult, SearchResult, TaskExtraInfo, AfkEvent, LlmSettings, MeetingExtractionResult, CreateMeetingRequest, DayScriptBlock, DayScriptDocument, SaveDayScriptResult, SubmitDayScriptProgressResult, TaskProgressContext, TaskSummaryTestResult, DayScriptFocusActivity, DayScriptExecutionRecord, DailySummaryResult, DailySummaryCacheResult, PlanTodayDraftResult, BackgroundTask, BackgroundTaskStatus, WorkOverviewHiddenSignal, WorkOverviewHidableSignalSourceType, Note, CreateNoteRequest, UpdateNoteRequest, NoteSearchResult, GlobalSearchResponse, WeeklyReportSnapshot, WeeklyReportView } from '@/types'
 import { recordAppError } from '@/stores/appErrorStore'
 
 // Server base URL:
@@ -449,6 +449,21 @@ export const httpApi: ApiInterface = {
 
   async generateDailySummaryInBackground(date: string): Promise<BackgroundTask> {
     const { data } = await (await withClientId()).post<BackgroundTask>(`/api/day-scripts/${encodeURIComponent(date)}/daily-summary/background`)
+    return data
+  },
+
+  async fetchWeeklyReport(weekStart: string, patterns: { btsPattern?: string; prPattern?: string } = {}): Promise<WeeklyReportView> {
+    const { data } = await (await withClientId()).get<WeeklyReportView>('/api/reports/weekly', { params: { weekStart, ...patterns } })
+    return data
+  },
+
+  async generateWeeklyReport(body: { weekStart: string; btsPattern?: string; prPattern?: string; refresh?: boolean; mode?: 'record' | 'test' }): Promise<WeeklyReportSnapshot> {
+    const { data } = await (await withClientId()).post<WeeklyReportSnapshot>('/api/reports/weekly', body)
+    return data
+  },
+
+  async generateWeeklyReportInBackground(body: { weekStart: string; btsPattern?: string; prPattern?: string; refresh?: boolean }): Promise<BackgroundTask> {
+    const { data } = await (await withClientId()).post<BackgroundTask>('/api/reports/weekly/background', body)
     return data
   },
 

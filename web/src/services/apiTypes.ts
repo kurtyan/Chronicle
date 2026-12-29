@@ -1,4 +1,4 @@
-import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskEntry, TaskLogDraft, AgentConversation, WorkSession, AfkTransitionResult, SearchResult, TaskExtraInfo, AfkEvent, LlmSettings, MeetingExtractionResult, CreateMeetingRequest, DayScriptBlock, DayScriptDocument, SaveDayScriptResult, SubmitDayScriptProgressResult, TaskProgressContext, TaskSummaryTestResult, DayScriptFocusActivity, DayScriptExecutionRecord, DailySummaryResult, DailySummaryCacheResult, PlanTodayDraftResult, BackgroundTask, BackgroundTaskStatus, WorkOverviewHiddenSignal, WorkOverviewHidableSignalSourceType, Note, CreateNoteRequest, UpdateNoteRequest, NoteSearchResult, GlobalSearchResponse } from '@/types'
+import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskEntry, TaskLogDraft, AgentConversation, WorkSession, AfkTransitionResult, SearchResult, TaskExtraInfo, AfkEvent, LlmSettings, MeetingExtractionResult, CreateMeetingRequest, DayScriptBlock, DayScriptDocument, SaveDayScriptResult, SubmitDayScriptProgressResult, TaskProgressContext, TaskSummaryTestResult, DayScriptFocusActivity, DayScriptExecutionRecord, DailySummaryResult, DailySummaryCacheResult, PlanTodayDraftResult, BackgroundTask, BackgroundTaskStatus, WorkOverviewHiddenSignal, WorkOverviewHidableSignalSourceType, Note, CreateNoteRequest, UpdateNoteRequest, NoteSearchResult, GlobalSearchResponse, WeeklyReportSnapshot, WeeklyReportView } from '@/types'
 
 export interface ApiInterface {
   fetchTodos(type?: string, status?: string): Promise<Task[]>
@@ -93,6 +93,9 @@ export interface ApiInterface {
   generateDailySummary(date: string, body?: { refresh?: boolean; mode?: 'record' | 'test' }): Promise<DailySummaryResult>
   fetchDailySummaryCache(date: string): Promise<DailySummaryCacheResult | null>
   generateDailySummaryInBackground(date: string): Promise<BackgroundTask>
+  fetchWeeklyReport(weekStart: string, patterns?: { btsPattern?: string; prPattern?: string }): Promise<WeeklyReportView>
+  generateWeeklyReport(body: { weekStart: string; btsPattern?: string; prPattern?: string; refresh?: boolean; mode?: 'record' | 'test' }): Promise<WeeklyReportSnapshot>
+  generateWeeklyReportInBackground(body: { weekStart: string; btsPattern?: string; prPattern?: string; refresh?: boolean }): Promise<BackgroundTask>
   buildPlanTodayDraft(date: string): Promise<PlanTodayDraftResult>
   fetchWorkOverviewHiddenSignals(): Promise<WorkOverviewHiddenSignal[]>
   hideWorkOverviewSignal(input: { taskId: string; sourceType: WorkOverviewHidableSignalSourceType; signalKey: string }): Promise<WorkOverviewHiddenSignal>

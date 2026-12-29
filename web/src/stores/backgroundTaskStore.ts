@@ -58,6 +58,10 @@ export function dailySummarySourceKey(date: string): string {
   return `daily_summary:${date}`
 }
 
+export function weeklyReportSourceKey(weekStart: string): string {
+  return `weekly_report:${weekStart}`
+}
+
 export function meetingExtractSourceKey(mode: 'record' | 'test', draftHash: string): string {
   return `meeting_extract:${mode}:${draftHash}`
 }

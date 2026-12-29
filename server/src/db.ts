@@ -386,6 +386,23 @@ export function initDb() {
   `)
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS weekly_reports (
+      week_start TEXT PRIMARY KEY,
+      range_start INTEGER NOT NULL,
+      range_end INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      report_markdown TEXT NOT NULL,
+      overview_json TEXT NOT NULL,
+      narrative_markdown TEXT NOT NULL,
+      bts_pattern TEXT NOT NULL,
+      pr_pattern TEXT NOT NULL,
+      llm_call_log_id TEXT,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (llm_call_log_id) REFERENCES llm_call_logs(id) ON DELETE SET NULL
+    )
+  `)
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS background_tasks (
       id TEXT PRIMARY KEY,
       type TEXT NOT NULL,

@@ -204,6 +204,7 @@ export interface LlmSettings {
   taskSummaryMaxTokens: number
   taskDailySummaryMaxTokens: number
   dailySummaryMaxTokens: number
+  weeklyReportMaxTokens: number
   areaProgressMaxTokens: number
   projectInsightMaxTokens: number
   meetingExtractionPrompt: string
@@ -214,6 +215,8 @@ export interface LlmSettings {
   defaultTaskDailySummaryPrompt: string
   dailySummaryPrompt: string
   defaultDailySummaryPrompt: string
+  weeklyReportPrompt: string
+  defaultWeeklyReportPrompt: string
   areaProgressPrompt: string
   defaultAreaProgressPrompt: string
   projectInsightPrompt: string
@@ -337,7 +340,36 @@ export interface DailySummaryCacheResult extends DailySummaryResult {
   fingerprintStatus: 'fresh' | 'stale'
 }
 
-export type BackgroundTaskType = 'daily_summary' | 'task_summary' | 'meeting_extract' | 'project_insight'
+export interface WeeklyReportOverviewRow {
+  taskId: string
+  title: string
+  bts: string[]
+  prs: string[]
+  summary: string
+}
+
+export interface WeeklyReportSnapshot {
+  weekStart: string
+  rangeStart: number
+  rangeEnd: number
+  reportMarkdown: string
+  overview: WeeklyReportOverviewRow[]
+  narrativeMarkdown: string
+  llmCallLogId: string | null
+  updatedAt: number
+  fingerprintStatus: 'fresh' | 'stale'
+  cached: boolean
+}
+
+export interface WeeklyReportView {
+  weekStart: string
+  rangeStart: number
+  rangeEnd: number
+  offsetHours: number
+  snapshot: WeeklyReportSnapshot | null
+}
+
+export type BackgroundTaskType = 'daily_summary' | 'task_summary' | 'meeting_extract' | 'project_insight' | 'weekly_report'
 export type BackgroundTaskStatus = 'running' | 'success' | 'error'
 
 export interface BackgroundTask {
@@ -346,7 +378,7 @@ export interface BackgroundTask {
   sourceKey: string
   title: string
   status: BackgroundTaskStatus
-  result: DailySummaryResult | TaskSummaryTestResult | Omit<MeetingExtractionResult, 'rawContent'> | MeetingExtractionResult | { draftId: string; targetType: 'area' | 'milestone'; targetId: string } | null
+  result: DailySummaryResult | WeeklyReportSnapshot | TaskSummaryTestResult | Omit<MeetingExtractionResult, 'rawContent'> | MeetingExtractionResult | { draftId: string; targetType: 'area' | 'milestone'; targetId: string } | null
   error: string | null
   meta: Record<string, any>
   readAt: number | null

@@ -28,7 +28,7 @@ import { Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, DialogTi
 import { save } from '@tauri-apps/plugin-dialog'
 import { writeFile } from '@tauri-apps/plugin-fs'
 import { isTauriEnv, ensureApiReady, clientId } from '@/services/httpApi'
-import { fetchLlmSettings, fetchStartOfDayOffset, fetchTaskEntries, fetchTodos, generateDailySummary, saveLlmSettings, setStartOfDayOffset, testLlmConnection, testTaskSummaryPrompt } from '@/services/api'
+import { fetchLlmSettings, fetchStartOfDayOffset, fetchTaskEntries, fetchTodos, generateDailySummary, generateWeeklyReport, saveLlmSettings, setStartOfDayOffset, testLlmConnection, testTaskSummaryPrompt } from '@/services/api'
 import { MeetingExtractionDialog } from '@/components/MeetingExtractionDialog'
 import type { LlmSettings, Task, TaskEntry, TaskSummaryTestResult } from '@/types'
 import type { TaskDailySummarySettingsResponse } from '../../../shared/taskDailySummaryTypes'
@@ -73,6 +73,7 @@ type SettingsSectionId =
   | 'ai.taskSummary'
   | 'ai.taskDailySummary'
   | 'ai.dailySummary'
+  | 'ai.weeklyReport'
   | 'ai.areaProgress'
   | 'ai.periodicReview'
   | 'data.database'
@@ -113,6 +114,7 @@ type LlmTokenBudgetKey =
   | 'taskSummaryMaxTokens'
   | 'taskDailySummaryMaxTokens'
   | 'dailySummaryMaxTokens'
+  | 'weeklyReportMaxTokens'
   | 'areaProgressMaxTokens'
   | 'projectInsightMaxTokens'
 
@@ -127,6 +129,7 @@ const LLM_TOKEN_BUDGET_FIELDS: Array<{
   { key: 'taskSummaryMaxTokens', label: 'Task Summary Max Tokens', min: 16 },
   { key: 'taskDailySummaryMaxTokens', label: 'Task Daily Summary Max Tokens', min: 16 },
   { key: 'dailySummaryMaxTokens', label: 'Daily Summary Max Tokens', min: 16 },
+  { key: 'weeklyReportMaxTokens', label: 'Weekly Report Max Tokens', min: 16 },
   { key: 'areaProgressMaxTokens', label: 'Area Progress Max Tokens', min: 256 },
   { key: 'projectInsightMaxTokens', label: 'Periodic Review Max Tokens', min: 256 },
 ]
@@ -137,6 +140,7 @@ function tokenDraftsFromSettings(settings: LlmSettings): LlmTokenDrafts {
     taskSummaryMaxTokens: String(settings.taskSummaryMaxTokens),
     taskDailySummaryMaxTokens: String(settings.taskDailySummaryMaxTokens),
     dailySummaryMaxTokens: String(settings.dailySummaryMaxTokens),
+    weeklyReportMaxTokens: String(settings.weeklyReportMaxTokens),
     areaProgressMaxTokens: String(settings.areaProgressMaxTokens),
     projectInsightMaxTokens: String(settings.projectInsightMaxTokens),
   }
@@ -188,6 +192,7 @@ function displayLlmSettings(settings: LlmSettings): LlmSettings {
     taskSummaryPrompt: settings.taskSummaryPrompt || settings.defaultTaskSummaryPrompt,
     taskDailySummaryPrompt: settings.taskDailySummaryPrompt || settings.defaultTaskDailySummaryPrompt,
     dailySummaryPrompt: settings.dailySummaryPrompt || settings.defaultDailySummaryPrompt,
+    weeklyReportPrompt: settings.weeklyReportPrompt || settings.defaultWeeklyReportPrompt,
     areaProgressPrompt: settings.areaProgressPrompt || settings.defaultAreaProgressPrompt,
     projectInsightPrompt: settings.projectInsightPrompt || settings.defaultProjectInsightPrompt,
   }
@@ -202,6 +207,8 @@ function serializeLlmSettings(settings: LlmSettings): Partial<LlmSettings> {
   const defaultTaskDailySummaryPrompt = settings.defaultTaskDailySummaryPrompt.trim()
   const dailySummaryPrompt = settings.dailySummaryPrompt.trim()
   const defaultDailySummaryPrompt = settings.defaultDailySummaryPrompt.trim()
+  const weeklyReportPrompt = settings.weeklyReportPrompt.trim()
+  const defaultWeeklyReportPrompt = settings.defaultWeeklyReportPrompt.trim()
   const areaProgressPrompt = settings.areaProgressPrompt.trim()
   const defaultAreaProgressPrompt = settings.defaultAreaProgressPrompt.trim()
   const projectInsightPrompt = settings.projectInsightPrompt.trim()
@@ -215,12 +222,14 @@ function serializeLlmSettings(settings: LlmSettings): Partial<LlmSettings> {
     taskSummaryMaxTokens: normalizeMaxTokens(settings.taskSummaryMaxTokens, 1200),
     taskDailySummaryMaxTokens: normalizeMaxTokens(settings.taskDailySummaryMaxTokens, 1200),
     dailySummaryMaxTokens: normalizeMaxTokens(settings.dailySummaryMaxTokens, 4000),
+    weeklyReportMaxTokens: normalizeMaxTokens(settings.weeklyReportMaxTokens, 6000),
     areaProgressMaxTokens: Math.max(256, normalizeMaxTokens(settings.areaProgressMaxTokens, 4000)),
     projectInsightMaxTokens: Math.max(256, normalizeMaxTokens(settings.projectInsightMaxTokens, 4000)),
     meetingExtractionPrompt: meetingPrompt === defaultMeetingPrompt ? '' : settings.meetingExtractionPrompt,
     taskSummaryPrompt: taskSummaryPrompt === defaultTaskSummaryPrompt ? '' : settings.taskSummaryPrompt,
     taskDailySummaryPrompt: taskDailySummaryPrompt === defaultTaskDailySummaryPrompt ? '' : settings.taskDailySummaryPrompt,
     dailySummaryPrompt: dailySummaryPrompt === defaultDailySummaryPrompt ? '' : settings.dailySummaryPrompt,
+    weeklyReportPrompt: weeklyReportPrompt === defaultWeeklyReportPrompt ? '' : settings.weeklyReportPrompt,
     areaProgressPrompt: areaProgressPrompt === defaultAreaProgressPrompt ? '' : settings.areaProgressPrompt,
     projectInsightPrompt: projectInsightPrompt === defaultProjectInsightPrompt ? '' : settings.projectInsightPrompt,
   }
@@ -575,6 +584,18 @@ function LlmProviderSettingsSection({
           />
         </label>
         <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Weekly Report Max Tokens</span>
+          <input
+            type="number"
+            min={16}
+            max={32000}
+            step={100}
+            className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
+            value={tokenDrafts.weeklyReportMaxTokens}
+            onChange={(e) => onTokenDraftChange('weeklyReportMaxTokens', e.target.value)}
+          />
+        </label>
+        <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Task Daily Summary Max Tokens</span>
           <input type="number" min={16} max={32000} step={100}
             className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
@@ -850,6 +871,73 @@ function TaskSummarySettingsSection({
       </SectionPanel>
       <LlmCallLogsSection
         featureLabel="task summary"
+        logs={logs}
+        loading={logsLoading}
+        expandedLogId={expandedLogId}
+        onLoad={onLoadLogs}
+        onToggleExpanded={onToggleExpandedLog}
+      />
+    </div>
+  )
+}
+
+function WeeklyReportSettingsSection({
+  settings,
+  saving,
+  logs,
+  logsLoading,
+  expandedLogId,
+  onUpdate,
+  onSave,
+  onTestPrompt,
+  onLoadLogs,
+  onToggleExpandedLog,
+}: {
+  settings: LlmSettings
+  saving: boolean
+  logs: LlmCallLogSummary[]
+  logsLoading: boolean
+  expandedLogId: string | null
+  onUpdate: (patch: Partial<LlmSettings>) => void
+  onSave: () => void
+  onTestPrompt: () => void
+  onLoadLogs: () => void
+  onToggleExpandedLog: (id: string | null) => void
+}) {
+  return (
+    <div className="space-y-4">
+      <SectionPanel icon={<Bot className="h-5 w-5 text-muted-foreground" />} title="Weekly Report">
+        <label className="block space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Prompt</span>
+          <textarea
+            className="min-h-[390px] w-full resize-y rounded-md border bg-background px-3 py-2 font-mono text-xs leading-5 outline-none focus:ring-1 focus:ring-primary"
+            value={settings.weeklyReportPrompt}
+            onChange={(e) => onUpdate({ weeklyReportPrompt: e.target.value })}
+            placeholder="Weekly report prompt"
+          />
+          <span className="text-[11px] text-muted-foreground">
+            The prompt should return JSON with taskSummaries and narrativeMarkdown. The app builds the overview table from deterministic BTS/PR extraction.
+          </span>
+        </label>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button onClick={onSave} disabled={saving} className="dialog-button-primary">
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving...' : 'Save Prompt'}
+          </button>
+          <button
+            onClick={() => onUpdate({ weeklyReportPrompt: settings.defaultWeeklyReportPrompt })}
+            className="dialog-button-secondary"
+          >
+            Restore Default
+          </button>
+          <button onClick={onTestPrompt} className="dialog-button-secondary">
+            <FlaskConical className="h-4 w-4" />
+            Test Prompt
+          </button>
+        </div>
+      </SectionPanel>
+      <LlmCallLogsSection
+        featureLabel="weekly report"
         logs={logs}
         loading={logsLoading}
         expandedLogId={expandedLogId}
@@ -1286,6 +1374,96 @@ function DailySummaryPromptTestDialog({
   )
 }
 
+function mondayWeekStart(date = new Date()): string {
+  const monday = new Date(date)
+  monday.setHours(0, 0, 0, 0)
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7)
+  const year = monday.getFullYear()
+  const month = String(monday.getMonth() + 1).padStart(2, '0')
+  const day = String(monday.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function WeeklyReportPromptTestDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const currentWeek = mondayWeekStart()
+  const [weekStart, setWeekStart] = useState(currentWeek)
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState('')
+  const [logId, setLogId] = useState<string | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    setWeekStart(currentWeek)
+    setResult('')
+    setLogId(null)
+    setError('')
+  }, [open, currentWeek])
+
+  const runTest = async () => {
+    setLoading(true)
+    setError('')
+    setResult('')
+    try {
+      const report = await generateWeeklyReport({ weekStart, refresh: true, mode: 'test' })
+      setResult(report.reportMarkdown)
+      setLogId(report.llmCallLogId)
+    } catch (err: any) {
+      setError(err?.response?.data?.error || err?.message || 'Weekly report test failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[88vh] sm:max-w-5xl">
+        <DialogHeader>
+          <DialogTitle>Test Weekly Report Prompt</DialogTitle>
+          <DialogDescription>Generate a weekly report for the selected Monday without replacing the saved snapshot.</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="min-h-0 overflow-y-auto">
+          <div className="space-y-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">Week start (Monday)</span>
+              <input
+                type="date"
+                className="rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
+                value={weekStart}
+                onChange={(event) => setWeekStart(event.target.value)}
+              />
+            </label>
+            {error && <div className="text-sm text-destructive">{error}</div>}
+            {result && (
+              <div className="space-y-2">
+                {logId && <span className="font-mono text-xs text-muted-foreground">Log: {logId}</span>}
+                <textarea
+                  readOnly
+                  value={result}
+                  className="min-h-[520px] w-full resize-y rounded-md border bg-background p-3 font-mono text-sm leading-6 outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            )}
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <button className="dialog-button-secondary" onClick={() => onOpenChange(false)} disabled={loading}>Close</button>
+          <button className="dialog-button-primary" onClick={runTest} disabled={loading || !weekStart}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
+            Generate
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function TaskSummaryPromptTestDialog({
   open,
   onOpenChange,
@@ -1633,6 +1811,7 @@ export function SettingsPage() {
     taskSummaryMaxTokens: 1200,
     taskDailySummaryMaxTokens: 1200,
     dailySummaryMaxTokens: 4000,
+    weeklyReportMaxTokens: 6000,
     areaProgressMaxTokens: 4000,
     projectInsightMaxTokens: 4000,
     meetingExtractionPrompt: '',
@@ -1643,6 +1822,8 @@ export function SettingsPage() {
     defaultTaskDailySummaryPrompt: '',
     dailySummaryPrompt: '',
     defaultDailySummaryPrompt: '',
+    weeklyReportPrompt: '',
+    defaultWeeklyReportPrompt: '',
     areaProgressPrompt: '',
     defaultAreaProgressPrompt: '',
     projectInsightPrompt: '',
@@ -1653,6 +1834,7 @@ export function SettingsPage() {
     taskSummaryMaxTokens: '1200',
     taskDailySummaryMaxTokens: '1200',
     dailySummaryMaxTokens: '4000',
+    weeklyReportMaxTokens: '6000',
     areaProgressMaxTokens: '4000',
     projectInsightMaxTokens: '4000',
   })
@@ -1661,6 +1843,7 @@ export function SettingsPage() {
   const [showPromptTest, setShowPromptTest] = useState(false)
   const [showTaskSummaryPromptTest, setShowTaskSummaryPromptTest] = useState(false)
   const [showDailySummaryPromptTest, setShowDailySummaryPromptTest] = useState(false)
+  const [showWeeklyReportPromptTest, setShowWeeklyReportPromptTest] = useState(false)
   const [meetingExtractionLogs, setMeetingExtractionLogs] = useState<LlmCallLogSummary[]>([])
   const [meetingExtractionLogsLoading, setMeetingExtractionLogsLoading] = useState(false)
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null)
@@ -1670,6 +1853,9 @@ export function SettingsPage() {
   const [dailySummaryLogs, setDailySummaryLogs] = useState<LlmCallLogSummary[]>([])
   const [dailySummaryLogsLoading, setDailySummaryLogsLoading] = useState(false)
   const [expandedDailySummaryLogId, setExpandedDailySummaryLogId] = useState<string | null>(null)
+  const [weeklyReportLogs, setWeeklyReportLogs] = useState<LlmCallLogSummary[]>([])
+  const [weeklyReportLogsLoading, setWeeklyReportLogsLoading] = useState(false)
+  const [expandedWeeklyReportLogId, setExpandedWeeklyReportLogId] = useState<string | null>(null)
   const [areaProgressLogs, setAreaProgressLogs] = useState<LlmCallLogSummary[]>([])
   const [areaProgressLogsLoading, setAreaProgressLogsLoading] = useState(false)
   const [expandedAreaProgressLogId, setExpandedAreaProgressLogId] = useState<string | null>(null)
@@ -1735,6 +1921,11 @@ export function SettingsPage() {
             id: 'ai.dailySummary',
             label: 'Daily Summary',
             description: 'Edit the daily review prompt and inspect summary calls.',
+          },
+          {
+            id: 'ai.weeklyReport',
+            label: 'Weekly Report',
+            description: 'Edit the weekly report prompt and inspect report calls.',
           },
           {
             id: 'ai.taskDailySummary',
@@ -1930,6 +2121,16 @@ export function SettingsPage() {
     }
   }
 
+  const handleTestWeeklyReportPrompt = async () => {
+    try {
+      const saved = await saveLlmSettings(currentSerializedLlmSettings())
+      applySavedLlmSettings(saved)
+      setShowWeeklyReportPromptTest(true)
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.response?.data?.error || err?.message || 'Failed to save prompt before test' })
+    }
+  }
+
   const loadMeetingExtractionLogs = async () => {
     setMeetingExtractionLogsLoading(true)
     try {
@@ -1966,6 +2167,19 @@ export function SettingsPage() {
       setMessage({ type: 'error', text: err?.message || 'Failed to load LLM logs' })
     } finally {
       setDailySummaryLogsLoading(false)
+    }
+  }
+
+  const loadWeeklyReportLogs = async () => {
+    setWeeklyReportLogsLoading(true)
+    try {
+      const res = await apiFetch('/api/llm-call-logs?feature=weekly_report&limit=50')
+      if (!res.ok) throw new Error('Failed to load LLM logs')
+      setWeeklyReportLogs(await res.json())
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Failed to load LLM logs' })
+    } finally {
+      setWeeklyReportLogsLoading(false)
     }
   }
 
@@ -2204,6 +2418,21 @@ export function SettingsPage() {
             onToggleExpandedLog={setExpandedDailySummaryLogId}
           />
         )
+      case 'ai.weeklyReport':
+        return (
+          <WeeklyReportSettingsSection
+            settings={llmSettings}
+            saving={llmSaving}
+            logs={weeklyReportLogs}
+            logsLoading={weeklyReportLogsLoading}
+            expandedLogId={expandedWeeklyReportLogId}
+            onUpdate={updateLlmSettings}
+            onSave={handleSaveLlmSettings}
+            onTestPrompt={handleTestWeeklyReportPrompt}
+            onLoadLogs={loadWeeklyReportLogs}
+            onToggleExpandedLog={setExpandedWeeklyReportLogId}
+          />
+        )
       case 'ai.taskDailySummary':
         return <TaskDailySummarySettingsSection settings={llmSettings}
           tokenDraft={llmTokenDrafts.taskDailySummaryMaxTokens}
@@ -2323,6 +2552,10 @@ export function SettingsPage() {
       <DailySummaryPromptTestDialog
         open={showDailySummaryPromptTest}
         onOpenChange={setShowDailySummaryPromptTest}
+      />
+      <WeeklyReportPromptTestDialog
+        open={showWeeklyReportPromptTest}
+        onOpenChange={setShowWeeklyReportPromptTest}
       />
     </div>
   )
