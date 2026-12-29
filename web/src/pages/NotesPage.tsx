@@ -695,7 +695,7 @@ export function NotesPage() {
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main data-file-preview-host className="flex min-w-0 flex-1 flex-col">
             {saveConflict && (
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-[30px] py-2 text-xs text-amber-950 dark:text-amber-100">
                 <span>This note changed elsewhere. Your local draft is safe; choose how to resolve it.</span>

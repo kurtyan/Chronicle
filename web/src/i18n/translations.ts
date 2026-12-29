@@ -36,6 +36,8 @@ export const translations: Record<string, TranslationEntry> = {
   'file.none': { 'zh-CN': '未识别到本地文件', en: 'No local files found' },
   'file.reset': { 'zh-CN': '恢复默认值', en: 'Restore defaults' },
   'file.preview': { 'zh-CN': '本地文件预览', en: 'Local file preview' },
+  'file.contentWidth': { 'zh-CN': '展示内容宽度', en: 'Content width' },
+  'file.contentMargin': { 'zh-CN': '调整页边距', en: 'Adjust page margin' },
   'file.pick': { 'zh-CN': '选择本地文件', en: 'Choose local file' },
   'file.pickHint': { 'zh-CN': '浏览器需要你选择上方文件才能预览。文件只在本机读取。', en: 'Select the file above to preview it in your browser. It stays on your device.' },
   'file.mismatch': { 'zh-CN': '所选文件名不符，请重新选择。', en: 'Choose the file with the name shown above.' },

@@ -1281,7 +1281,7 @@ export function BoardPage() {
       </div>
 
       {/* Workspace */}
-      <div ref={workspaceContainerRef} className="flex-1 flex flex-col overflow-hidden relative">
+      <div ref={workspaceContainerRef} data-file-preview-host className="flex-1 flex flex-col overflow-hidden relative">
         {/* Scenario A: No active task, no draft, or active task filtered out */}
         {(!activeTaskId || !selectedTask) && !draftTask ? (
           <>

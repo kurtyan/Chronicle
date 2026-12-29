@@ -275,6 +275,12 @@ export async function fetchStartOfDayOffset(): Promise<number> {
 export async function setStartOfDayOffset(offset: number): Promise<number> {
   return (await getApi()).setStartOfDayOffset(offset)
 }
+export async function fetchFilePreviewContentWidth(): Promise<number> {
+  return (await getApi()).fetchFilePreviewContentWidth()
+}
+export async function setFilePreviewContentWidth(width: number): Promise<number> {
+  return (await getApi()).setFilePreviewContentWidth(width)
+}
 export async function fetchLlmSettings(): Promise<LlmSettings> {
   return (await getApi()).fetchLlmSettings()
 }

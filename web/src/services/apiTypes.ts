@@ -101,6 +101,8 @@ export interface ApiInterface {
   testTaskSummaryPrompt(taskId: string): Promise<TaskSummaryTestResult>
   fetchStartOfDayOffset(): Promise<number>
   setStartOfDayOffset(offset: number): Promise<number>
+  fetchFilePreviewContentWidth(): Promise<number>
+  setFilePreviewContentWidth(width: number): Promise<number>
   fetchLlmSettings(): Promise<LlmSettings>
   saveLlmSettings(settings: Partial<LlmSettings>): Promise<LlmSettings>
   testLlmConnection(): Promise<{ ok: boolean; latencyMs?: number; model?: string; error?: string }>

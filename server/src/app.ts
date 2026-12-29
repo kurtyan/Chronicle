@@ -1218,6 +1218,29 @@ app.put('/api/settings/start-of-day-offset', async (c) => {
   return c.json({ offset: val })
 })
 
+const FILE_PREVIEW_CONTENT_WIDTH_KEY = 'file_preview_content_width'
+const FILE_PREVIEW_CONTENT_WIDTH_DEFAULT = 72
+const FILE_PREVIEW_CONTENT_WIDTH_MIN = 36
+const FILE_PREVIEW_CONTENT_WIDTH_MAX = 100
+
+function clampFilePreviewContentWidth(value: unknown): number {
+  const width = Math.round(Number(value))
+  if (!Number.isFinite(width)) return FILE_PREVIEW_CONTENT_WIDTH_DEFAULT
+  return Math.max(FILE_PREVIEW_CONTENT_WIDTH_MIN, Math.min(FILE_PREVIEW_CONTENT_WIDTH_MAX, width))
+}
+
+app.get('/api/settings/file-preview-content-width', async (c) => {
+  const stored = getMetaValue(FILE_PREVIEW_CONTENT_WIDTH_KEY)
+  return c.json({ width: stored == null ? FILE_PREVIEW_CONTENT_WIDTH_DEFAULT : clampFilePreviewContentWidth(stored) })
+})
+
+app.put('/api/settings/file-preview-content-width', async (c) => {
+  const { width } = await c.req.json()
+  const val = clampFilePreviewContentWidth(width)
+  setMetaValue(FILE_PREVIEW_CONTENT_WIDTH_KEY, String(val))
+  return c.json({ width: val })
+})
+
 app.get('/api/version', async (c) => {
   return c.json({ version: getVersion() })
 })
