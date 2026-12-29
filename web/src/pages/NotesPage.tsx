@@ -25,6 +25,7 @@ const NOTES_LIST_MIN_WIDTH = 180
 const NOTES_DETAIL_MIN_WIDTH = 320
 
 type NoteDraftSnapshot = { title: string; contentHtml: string; tags: string[] }
+type NoteDraft = { noteId: string; draft: NoteDraftSnapshot }
 
 function isEditing(allowFindBarInput = false): boolean {
   const active = document.activeElement as HTMLElement | null
@@ -66,9 +67,7 @@ export function NotesPage() {
     return `/notes?${params}`
   }, [location.search, notesSearch, urlNoteId])
   useEffect(() => { setNotesSearch(readNotesSearch(location.search)) }, [location.search])
-  const [draftTitle, setDraftTitle] = useState('')
-  const [draftContent, setDraftContent] = useState('')
-  const [draftTags, setDraftTags] = useState('')
+  const [editorDraft, setEditorDraft] = useState<NoteDraft | null>(null)
   const [jumpHighlightTokens, setJumpHighlightTokens] = useState<string[]>([])
   const [jumpHighlightTitle, setJumpHighlightTitle] = useState(false)
   const [jumpScrollKey, setJumpScrollKey] = useState(0)
@@ -77,7 +76,7 @@ export function NotesPage() {
   const [findTokens, setFindTokens] = useState<string[]>([])
   const [findCurrentMatchIndex, setFindCurrentMatchIndex] = useState(-1)
   const [localSaveStatus, setLocalSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [saveConflict, setSaveConflict] = useState<{ noteId: string; draft: NoteDraftSnapshot } | null>(null)
+  const [saveConflict, setSaveConflict] = useState<NoteDraft | null>(null)
   const [notesListWidth, setNotesListWidth] = useState(() => {
     const saved = localStorage.getItem(NOTES_LIST_PERCENT_KEY)
     const pct = saved ? parseFloat(saved) : 0.3
@@ -91,12 +90,8 @@ export function NotesPage() {
   const resizeStartWidthRef = useRef(0)
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const saveTimerRef = useRef<number | null>(null)
-  const latestDraftRef = useRef({ title: '', contentHtml: '', tags: [] as string[] })
-  const activeNoteIdRef = useRef<string | null>(null)
-  const draftNoteIdRef = useRef<string | null>(null)
+  const draftRef = useRef<NoteDraft | null>(null)
   const draftServerRevisionRef = useRef(0)
-  const draftTitleRef = useRef('')
-  const draftTagsRef = useRef('')
   const flushSaveRef = useRef<() => Promise<void>>(async () => {})
   const noteSwitchRef = useRef<Promise<void>>(Promise.resolve())
   const localRevisionRef = useRef(0)
@@ -105,20 +100,8 @@ export function NotesPage() {
   const draftDirtyRef = useRef(false)
 
   useEffect(() => {
-    draftTitleRef.current = draftTitle
-  }, [draftTitle])
-
-  useEffect(() => {
-    draftTagsRef.current = draftTags
-  }, [draftTags])
-
-  useEffect(() => {
     void loadTodos()
   }, [loadTodos])
-
-  useEffect(() => {
-    if (urlNoteId) void setActiveNote(urlNoteId)
-  }, [urlNoteId, setActiveNote])
 
   useEffect(() => {
     const handler = () => setJumpSignal((value) => value + 1)
@@ -139,35 +122,12 @@ export function NotesPage() {
     }
   }, [showFindBar])
 
-  useEffect(() => {
-    const id = new URLSearchParams(location.search).get('id')
-    if (!id && !activeNote && notes.length > 0) {
-      void setActiveNote(notes[0].id)
-    }
-  }, [activeNote, location.search, notes, setActiveNote])
-
-  const applyNoteDraft = useCallback((note: Note | null) => {
-    if (!note) {
-      activeNoteIdRef.current = null
-      draftNoteIdRef.current = null
-      setDraftTitle('')
-      setDraftContent('')
-      setDraftTags('')
-      draftTitleRef.current = ''
-      draftTagsRef.current = ''
-      latestDraftRef.current = { title: '', contentHtml: '', tags: [] }
-      draftServerRevisionRef.current = 0
-      draftDirtyRef.current = false
-      return
-    }
-    if (note.id === draftNoteIdRef.current) return
-    activeNoteIdRef.current = note.id
-    draftNoteIdRef.current = note.id
+  const activateNote = useCallback((note: Note) => {
     const stored = localStorage.getItem(`chronicle:note_draft:${note.id}`)
-    let restored: { title?: string; contentHtml?: string; tags?: string[]; baseRevision?: number } | null = null
+    let restored: Partial<NoteDraftSnapshot> & { baseRevision?: number } | null = null
     if (stored) {
       try {
-        restored = JSON.parse(stored) as { title?: string; contentHtml?: string; tags?: string[] }
+        restored = JSON.parse(stored)
       } catch {
         localStorage.removeItem(`chronicle:note_draft:${note.id}`)
       }
@@ -177,20 +137,46 @@ export function NotesPage() {
       contentHtml: restored?.contentHtml ?? note.contentHtml,
       tags: restored?.tags ?? note.tags,
     }
-    setDraftTitle(next.title)
-    setDraftContent(next.contentHtml)
-    setDraftTags(next.tags.join(', '))
-    draftTitleRef.current = next.title
-    draftTagsRef.current = next.tags.join(', ')
-    latestDraftRef.current = next
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current)
+    saveTimerRef.current = null
+    draftRef.current = { noteId: note.id, draft: next }
+    setEditorDraft(draftRef.current)
     draftServerRevisionRef.current = restored?.baseRevision ?? note.revision
     draftDirtyRef.current = Boolean(restored)
     setLocalSaveStatus(restored ? 'error' : 'idle')
-  }, [])
+    setSaveConflict(null)
+    setActiveNote(note)
+  }, [setActiveNote])
 
+  const queueNoteSwitch = useCallback((
+    load: () => Promise<Note | null>,
+    isCancelled: () => boolean,
+    onActivated?: (note: Note) => void,
+  ) => {
+    const run = noteSwitchRef.current.then(async () => {
+      if (isCancelled()) return
+      await flushSaveRef.current()
+      if (isCancelled()) return
+      const revision = localRevisionRef.current
+      const next = await load()
+      if (!next || isCancelled()) return
+      // The outgoing editor remains usable while the destination loads.
+      if (revision !== localRevisionRef.current) await flushSaveRef.current()
+      if (isCancelled()) return
+      activateNote(next)
+      onActivated?.(next)
+    })
+    noteSwitchRef.current = run.catch(() => {})
+  }, [activateNote])
+
+  // List clicks, task links and browser history all select through the URL.
+  const requestedNoteId = urlNoteId || activeNote?.id || notes[0]?.id
   useEffect(() => {
-    applyNoteDraft(activeNote)
-  }, [activeNote?.id])
+    if (!requestedNoteId || requestedNoteId === draftRef.current?.noteId) return
+    let cancelled = false
+    queueNoteSwitch(() => api.getNoteById(requestedNoteId), () => cancelled)
+    return () => { cancelled = true }
+  }, [requestedNoteId, queueNoteSwitch])
 
   useEffect(() => {
     if (!activeNote) return
@@ -224,8 +210,6 @@ export function NotesPage() {
   }, [])
 
   const visibleNotes = notes
-
-  const parsedTags = useMemo(() => draftTags.split(',').map((tag) => tag.trim()).filter(Boolean), [draftTags])
 
   const clampNotesListWidth = useCallback((width: number, containerWidth = notesContainerRef.current?.clientWidth ?? window.innerWidth) => {
     const maxWidth = Math.max(NOTES_LIST_MIN_WIDTH, containerWidth - NOTES_DETAIL_MIN_WIDTH)
@@ -277,7 +261,7 @@ export function NotesPage() {
   }, [])
 
   const focusActiveNoteListItem = useCallback(() => {
-    const noteId = activeNoteIdRef.current
+    const noteId = useNoteStore.getState().activeNote?.id
     pendingListFocusRef.current = null
     if (!noteId) return
     const item = document.querySelector(`[data-note-id="${CSS.escape(noteId)}"]`) as HTMLButtonElement | null
@@ -294,7 +278,7 @@ export function NotesPage() {
     pendingListFocusRef.current = null
     // A late response must not steal focus after the user resumes editing or
     // moves to another control. An excluded Note leaves focus on the list.
-    if (document.activeElement !== notesListRef.current || activeNoteIdRef.current !== noteId) return
+    if (document.activeElement !== notesListRef.current || useNoteStore.getState().activeNote?.id !== noteId) return
     const item = notesListRef.current?.querySelector<HTMLButtonElement>(`[data-note-id="${CSS.escape(noteId)}"]`)
     item?.focus()
   }, [visibleNotes, loading])
@@ -307,18 +291,15 @@ export function NotesPage() {
     }
   }, [focusEditor])
 
-  function scheduleSave(next: { title?: string; contentHtml?: string; tags?: string[] }) {
-    const noteId = draftNoteIdRef.current
-    if (!noteId) return
+  function scheduleSave(noteId: string, change: Partial<NoteDraftSnapshot>) {
+    if (draftRef.current?.noteId !== noteId) return
     localRevisionRef.current += 1
-    latestDraftRef.current = {
-      title: next.title ?? latestDraftRef.current.title,
-      contentHtml: next.contentHtml ?? latestDraftRef.current.contentHtml,
-      tags: next.tags ?? latestDraftRef.current.tags,
-    }
+    const next = { noteId, draft: { ...draftRef.current.draft, ...change } }
+    draftRef.current = next
+    setEditorDraft(next)
     draftDirtyRef.current = true
     setLocalSaveStatus('saving')
-    localStorage.setItem(`chronicle:note_draft:${noteId}`, JSON.stringify({ ...latestDraftRef.current, baseRevision: draftServerRevisionRef.current }))
+    localStorage.setItem(`chronicle:note_draft:${noteId}`, JSON.stringify({ ...next.draft, baseRevision: draftServerRevisionRef.current }))
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current)
     saveTimerRef.current = window.setTimeout(() => { void flushSave() }, 800)
   }
@@ -328,7 +309,7 @@ export function NotesPage() {
       window.clearTimeout(saveTimerRef.current)
       saveTimerRef.current = null
     }
-    if (!draftNoteIdRef.current) return
+    if (!draftRef.current) return
     if (!draftDirtyRef.current) return
 
     saveRequestedRef.current = true
@@ -340,17 +321,11 @@ export function NotesPage() {
     const run = Promise.resolve().then(async () => {
       while (saveRequestedRef.current) {
         saveRequestedRef.current = false
-        const noteId = draftNoteIdRef.current
-        if (!noteId) return
-        if (!draftDirtyRef.current) return
+        if (!draftRef.current || !draftDirtyRef.current) return
 
         setLocalSaveStatus('saving')
-        const liveDraft = {
-          title: draftTitleRef.current || latestDraftRef.current.title,
-          contentHtml: stripLeadingEmptyParagraphs(latestDraftRef.current.contentHtml),
-          tags: draftTagsRef.current.split(',').map((tag) => tag.trim()).filter(Boolean),
-        }
-        latestDraftRef.current = liveDraft
+        const { noteId, draft } = draftRef.current
+        const liveDraft = { ...draft, contentHtml: stripLeadingEmptyParagraphs(draft.contentHtml) }
         const expectedRevision = draftServerRevisionRef.current
         localStorage.setItem(`chronicle:note_draft:${noteId}`, JSON.stringify({ ...liveDraft, baseRevision: expectedRevision }))
         const revAtFlush = localRevisionRef.current
@@ -361,6 +336,7 @@ export function NotesPage() {
             ? await updateActiveNote({ ...liveDraft, expectedRevision })
             : await api.updateNote(noteId, { ...liveDraft, expectedRevision })
 
+          if (draftRef.current?.noteId !== noteId) continue
           if (saved) {
             // A successful save advances the server revision even when the user
             // continued typing while the request was in flight. Newer edits must
@@ -370,15 +346,11 @@ export function NotesPage() {
           }
 
           if (!saved && useNoteStore.getState().lastSaveConflict) {
-            setSaveConflict({ noteId, draft: {
-              title: draftTitleRef.current || latestDraftRef.current.title,
-              contentHtml: latestDraftRef.current.contentHtml,
-              tags: draftTagsRef.current.split(',').map((tag) => tag.trim()).filter(Boolean),
-            } })
+            setSaveConflict(draftRef.current)
           }
           if (!saved) failed = true
 
-          if (localRevisionRef.current === revAtFlush && draftNoteIdRef.current === noteId) {
+          if (localRevisionRef.current === revAtFlush) {
             if (saved) {
               localStorage.removeItem(`chronicle:note_draft:${saved.id}`)
               setSaveConflict((current) => current?.noteId === saved.id ? null : current)
@@ -388,16 +360,13 @@ export function NotesPage() {
             }
           }
         } catch (error: any) {
+          if (draftRef.current?.noteId !== noteId) continue
           failed = true
           const isConflict = error?.response?.status === 409 || error?.code === 'NOTE_REVISION_CONFLICT'
           if (isConflict) {
-            setSaveConflict({ noteId, draft: {
-              title: draftTitleRef.current || latestDraftRef.current.title,
-              contentHtml: latestDraftRef.current.contentHtml,
-              tags: draftTagsRef.current.split(',').map((tag) => tag.trim()).filter(Boolean),
-            } })
+            setSaveConflict(draftRef.current)
           }
-          if (localRevisionRef.current === revAtFlush && draftNoteIdRef.current === noteId) {
+          if (localRevisionRef.current === revAtFlush) {
             setLocalSaveStatus('error')
           }
         }
@@ -407,7 +376,7 @@ export function NotesPage() {
           saveRequestedRef.current = false
           return
         }
-        if (localRevisionRef.current !== revAtFlush && draftNoteIdRef.current === noteId) {
+        if (localRevisionRef.current !== revAtFlush) {
           saveRequestedRef.current = true
         }
       }
@@ -425,57 +394,44 @@ export function NotesPage() {
     flushSaveRef.current = flushSave
   })
 
-  const isCurrentProjectNote = (note: Note) => note.id === draftNoteIdRef.current
-    && note.id === activeNoteIdRef.current && !draftDirtyRef.current
+  const isCurrentProjectNote = (note: Note) => note.id === draftRef.current?.noteId
+    && note.id === useNoteStore.getState().activeNote?.id && !draftDirtyRef.current
     && note.revision === draftServerRevisionRef.current
 
   async function saveProjectNote(): Promise<Note> {
-    const noteId = draftNoteIdRef.current
-    if (!noteId || noteId !== activeNoteIdRef.current) throw new Error(t('project.reviewWorkflow.switchedNote'))
+    const noteId = draftRef.current?.noteId
+    if (!noteId || noteId !== useNoteStore.getState().activeNote?.id) throw new Error(t('project.reviewWorkflow.switchedNote'))
     // Use the existing serialized Note drain, including edits typed during an in-flight save.
     for (;;) {
       await flushSaveRef.current()
       if (saveInFlightRef.current) await saveInFlightRef.current
-      if (draftNoteIdRef.current !== noteId || activeNoteIdRef.current !== noteId) throw new Error(t('project.reviewWorkflow.switchedNote'))
+      if (draftRef.current?.noteId !== noteId || useNoteStore.getState().activeNote?.id !== noteId) throw new Error(t('project.reviewWorkflow.switchedNote'))
       // The dirty flag belongs to this draft and is retained after every failed
       // save. The store's global conflict flag may refer to a previously opened
       // Note, or remain set after the user explicitly reloads the server version.
       if (draftDirtyRef.current) throw new Error(t('project.reviewWorkflow.saveFailed'))
       const localVersion = localRevisionRef.current
       const saved = await api.getNoteById(noteId)
-      if (draftNoteIdRef.current !== noteId || activeNoteIdRef.current !== noteId) throw new Error(t('project.reviewWorkflow.switchedNote'))
+      if (draftRef.current?.noteId !== noteId || useNoteStore.getState().activeNote?.id !== noteId) throw new Error(t('project.reviewWorkflow.switchedNote'))
       if (localRevisionRef.current !== localVersion || draftDirtyRef.current) continue
       if (!saved || saved.revision !== draftServerRevisionRef.current) {
-        setSaveConflict({ noteId, draft: { ...latestDraftRef.current } })
+        setSaveConflict(draftRef.current)
         throw new Error(t('project.reviewWorkflow.changedElsewhere'))
       }
       return saved
     }
   }
 
-  const handleCreateNote = useCallback(async () => {
-    const run = noteSwitchRef.current.then(async () => {
-      await flushSaveRef.current()
-      const note = await createNote({ title: '' })
+  const handleCreateNote = useCallback(() => {
+    queueNoteSwitch(() => createNote({ title: '' }), () => !notesContainerRef.current, (note) => {
       navigate(noteUrl(note.id))
-      applyNoteDraft(note)
       requestAnimationFrame(() => titleInputRef.current?.focus())
     })
-    noteSwitchRef.current = run.catch(() => {})
-    await run
-  }, [applyNoteDraft, createNote, navigate, noteUrl])
+  }, [createNote, navigate, noteUrl, queueNoteSwitch])
 
-  const handleSelectNote = useCallback(async (id: string) => {
-    const run = noteSwitchRef.current.then(async () => {
-      await flushSaveRef.current()
-      navigate(noteUrl(id))
-      await setActiveNote(id)
-      const next = useNoteStore.getState().activeNote
-      if (next?.id === id) applyNoteDraft(next)
-    })
-    noteSwitchRef.current = run.catch(() => {})
-    await run
-  }, [applyNoteDraft, navigate, noteUrl, setActiveNote])
+  const handleSelectNote = useCallback((id: string) => {
+    navigate(noteUrl(id))
+  }, [navigate, noteUrl])
 
   const handleArchive = useCallback(async () => {
     if (!activeNote) return
@@ -498,7 +454,7 @@ export function NotesPage() {
       pinned: !current.pinned,
       expectedRevision: draftServerRevisionRef.current,
     })
-    if (saved && draftNoteIdRef.current === saved.id) {
+    if (saved && draftRef.current?.noteId === saved.id) {
       draftServerRevisionRef.current = saved.revision
     }
   }, [updateActiveNote])
@@ -509,13 +465,9 @@ export function NotesPage() {
     const fresh = await api.getNoteById(conflict.noteId)
     if (!fresh) return
     localStorage.removeItem(`chronicle:note_draft:${conflict.noteId}`)
-    draftNoteIdRef.current = null
+    activateNote(fresh)
     navigate(reviewId ? noteUrl(conflict.noteId) : `/notes?id=${encodeURIComponent(conflict.noteId)}`)
-    await setActiveNote(conflict.noteId)
-    const active = useNoteStore.getState().activeNote
-    if (active?.id === conflict.noteId) applyNoteDraft(active)
-    setSaveConflict(null)
-  }, [applyNoteDraft, navigate, noteUrl, reviewId, saveConflict, setActiveNote])
+  }, [activateNote, navigate, noteUrl, reviewId, saveConflict])
 
   const handleKeepConflictCopy = useCallback(async () => {
     const conflict = saveConflict
@@ -525,14 +477,10 @@ export function NotesPage() {
       contentHtml: conflict.draft.contentHtml,
       tags: conflict.draft.tags,
     })
-    draftDirtyRef.current = false
-    saveRequestedRef.current = false
     localStorage.removeItem(`chronicle:note_draft:${conflict.noteId}`)
-    useNoteStore.setState({ lastSaveConflict: false, saveStatus: 'idle', error: null })
-    setSaveConflict(null)
+    activateNote(copy)
     navigate(noteUrl(copy.id))
-    applyNoteDraft(copy)
-  }, [applyNoteDraft, createNote, navigate, noteUrl, saveConflict])
+  }, [activateNote, createNote, navigate, noteUrl, saveConflict])
 
   useEffect(() => {
     const unregisters = [
@@ -705,7 +653,8 @@ export function NotesPage() {
                 </div>
               </div>
             )}
-            {!activeNote ? (
+            {/* Never initialize a new editor (including its undo history) with another note's body. */}
+            {!activeNote || editorDraft?.noteId !== activeNote.id ? (
               <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                 Select or create a note.
               </div>
@@ -748,12 +697,8 @@ export function NotesPage() {
             <div className="flex shrink-0 items-start gap-3 border-b border-border bg-background px-[30px] py-2">
 	              <input
 	                ref={titleInputRef}
-                value={draftTitle}
-                onChange={(event) => {
-                  setDraftTitle(event.target.value)
-                  draftTitleRef.current = event.target.value
-                  scheduleSave({ title: event.target.value })
-                }}
+                value={editorDraft.draft.title}
+                onChange={(event) => scheduleSave(activeNote.id, { title: event.target.value })}
                 onKeyDown={handleTitleKeyDown}
 	                className={`w-full border-b border-primary bg-transparent text-xl font-bold outline-none ${jumpHighlightTitle ? 'rounded bg-primary/10 ring-1 ring-primary animate-highlight-flash' : ''}`}
                 placeholder="Untitled note"
@@ -784,12 +729,8 @@ export function NotesPage() {
               <div className="space-y-3 pt-2">
                 <RichEditor
                   key={activeNote.id}
-                  content={draftContent}
-                  onChange={(html) => {
-                    const normalized = stripLeadingEmptyParagraphs(html)
-                    setDraftContent(normalized)
-                    scheduleSave({ contentHtml: normalized, tags: parsedTags })
-                  }}
+                  content={editorDraft.draft.contentHtml}
+                  onChange={(html) => scheduleSave(activeNote.id, { contentHtml: stripLeadingEmptyParagraphs(html) })}
                   placeholder="Write a long-term note..."
                   minHeight="calc(100vh - 210px)"
                   taskId={activeNote.id}

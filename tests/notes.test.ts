@@ -351,6 +351,109 @@ test.describe('Notes', () => {
     }).toContain(`SwitchBody-${unique}`)
   })
 
+  test('undo after leaving a task-created note cannot restore its body in another note', async ({ page }) => {
+    const unique = Date.now()
+    const task = await createTask(page, `TaskSource-${unique}`)
+    await addLog(page, task.id, '<p>Private task entry</p>')
+    const target = await createNote(page, `Target-${unique}`, '<p>Original target body</p>')
+    await page.goto('/?lang=en')
+    await page.locator('h4').filter({ hasText: task.title }).first().click()
+    await page.getByTitle('Create note from task').click()
+    const editor = page.locator('[data-rich-editor="true"] .ProseMirror')
+    await expect(editor).toContainText('Private task entry')
+    await page.locator(`[data-note-id="${target.id}"]`).click()
+    await expect(editor).toHaveText('Original target body')
+    await editor.click()
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press(saveShortcut)
+    await expect(editor).toHaveText('Original target body')
+    const saved = await (await page.request.get(`/api/notes/${target.id}`)).json()
+    expect(saved).toMatchObject({ contentHtml: target.contentHtml, revision: target.revision })
+  })
+
+  test('a late save from the previous page cannot displace a newly created task note', async ({ page }) => {
+    const unique = Date.now()
+    const task = await createTask(page, `NewTask-${unique}`)
+    const previous = await createNote(page, `Previous-${unique}`)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    await page.route(`**/api/notes/${previous.id}`, async route => {
+      if (route.request().method() === 'PUT') await gate
+      await route.continue()
+    })
+    await page.goto(`/notes?id=${previous.id}&lang=en`)
+    const title = page.getByPlaceholder('Untitled note')
+    await expect(title).toHaveValue(previous.title)
+    await title.fill('Previous edit')
+    const pending = page.waitForRequest(req => req.url().endsWith(`/api/notes/${previous.id}`) && req.method() === 'PUT')
+    await page.getByTitle(/^Board \(/).click()
+    await pending
+    try {
+      await page.locator('h4').filter({ hasText: task.title }).first().click()
+      await page.getByTitle('Create note from task').click()
+      await expect(title).toHaveValue(task.title)
+    } finally {
+      release()
+    }
+    await expect.poll(() => page.evaluate(id => localStorage.getItem(`chronicle:note_draft:${id}`), previous.id)).toBeNull()
+    await expect(title).toHaveValue(task.title)
+    await expect(page.locator('[data-rich-editor="true"] .ProseMirror')).toContainText(task.id)
+  })
+
+  test('history back and forward flush the outgoing draft without overwriting the destination', async ({ page }) => {
+    const unique = Date.now()
+    const task = await createTask(page, `HistoryTask-${unique}`)
+    const source = await (await page.request.post(`/api/tasks/${task.id}/create-note`)).json()
+    const target = await createNote(page, `HistoryTarget-${unique}`, '<p>Original target body</p>')
+    await page.goto(`/notes?id=${target.id}&lang=en`)
+    const title = page.getByPlaceholder('Untitled note')
+    await expect(title).toHaveValue(target.title)
+    await page.locator(`[data-note-id="${source.id}"]`).click()
+    await expect(title).toHaveValue(source.title)
+    const editor = page.locator('[data-rich-editor="true"] .ProseMirror')
+    await editor.click()
+    await page.keyboard.insertText('Task edit')
+    await page.goBack()
+    await expect(title).toHaveValue(target.title)
+    await expect(editor).toHaveText('Original target body')
+    const saved = await (await page.request.get(`/api/notes/${source.id}`)).json()
+    expect(saved.contentHtml).toContain('Task edit')
+    await title.fill('Edited target')
+    await page.goForward()
+    await expect(title).toHaveValue(source.title)
+    await expect(editor).toContainText('Task edit')
+    const updated = await (await page.request.get(`/api/notes/${target.id}`)).json()
+    expect(updated).toMatchObject({ title: 'Edited target', contentHtml: target.contentHtml, revision: target.revision + 1 })
+  })
+
+  test('edits typed while another note is loading stay with the visible note', async ({ page }) => {
+    const unique = Date.now()
+    const source = await createNote(page, `SlowSource-${unique}`)
+    const target = await createNote(page, `SlowTarget-${unique}`, '<p>Target only</p>')
+    await page.goto(`/notes?id=${source.id}&lang=en`)
+    const title = page.getByPlaceholder('Untitled note')
+    await expect(title).toHaveValue(source.title)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const url = `**/api/notes/${target.id}`
+    await page.route(url, async route => {
+      await gate
+      await route.continue()
+    })
+    const loading = page.waitForRequest(url)
+    await page.locator(`[data-note-id="${target.id}"]`).click()
+    await loading
+    try {
+      await title.fill('Last edit before switch')
+    } finally {
+      release()
+    }
+    await expect(title).toHaveValue(target.title)
+    await expect(page.locator('[data-rich-editor="true"] .ProseMirror')).toHaveText('Target only')
+    const saved = await (await page.request.get(`/api/notes/${source.id}`)).json()
+    expect(saved).toMatchObject({ title: 'Last edit before switch', contentHtml: source.contentHtml })
+  })
+
   test('switching away from an untouched note does not issue a full-note save', async ({ page }) => {
     const unique = Date.now()
     const first = await createNote(page, `UntouchedFirst-${unique}`)
