@@ -4,11 +4,13 @@ import { Bot, CalendarPlus, ChevronLeft, ChevronRight, Loader2, Maximize2, Plus,
 import { useTaskStore } from '@/stores/taskStore'
 import { TaskDetailWorkspace } from '@/components/TaskDetailWorkspace'
 import { DayScriptEditor } from '@/components/DayScriptEditor'
+import { BtsFocusLinks } from '@/components/BtsTickets'
+import { PrFocusLinks } from '@/components/PrLinks'
 import { FindBar } from '@/components/FindBar'
 import { buildPlanTodayDraft, confirmDayScriptProgressSync, fetchDailySummaryCache, fetchStartOfDayOffset, fetchTodos, fetchWorkOverviewHiddenSignals, generateDailySummaryInBackground, getCarryOverDayScriptBlocks, getDayScript, hideWorkOverviewSignal, rescheduleDayScriptFocus, saveDayScript, submitDayScriptProgress } from '@/services/api'
 import type { DailySummaryResult, DayScriptBlock, DayScriptBlockSource, DayScriptDocument, DayScriptFocusActivity, PlanTodayDraftResult, ProgressSyncConflict, Task, TaskProgressContext, WorkOverviewHidableSignalSourceType, WorkOverviewHiddenSignal } from '@/types'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { buildDayScriptActivityKey, findActiveBlock } from '@/lib/dayScript'
+import { buildDayScriptActivityKey, dayScriptUrlSources, findActiveBlock } from '@/lib/dayScript'
 import { dailySummarySourceKey, useBackgroundTaskStore } from '@/stores/backgroundTaskStore'
 import { recordAppError } from '@/stores/appErrorStore'
 import { MarkdownView } from '@/components/MarkdownView'
@@ -259,7 +261,7 @@ function FocusStatusBar({ blocks, tasks, scriptDate, todayScriptDate }: { blocks
   const activeBlock = activeIndex >= 0 ? blocks[activeIndex] : null
 
   if (!activeBlock) {
-    return <div className="truncate text-sm text-muted-foreground">No active focus block</div>
+    return <div className="min-w-0 truncate text-sm text-muted-foreground">No active focus block</div>
   }
 
   const minutesLeft = Math.max(0, getMinutesUntil(activeBlock.endTime, now))
@@ -648,6 +650,7 @@ export function TodayPage() {
   })
   const splitContainerRef = useRef<HTMLDivElement | null>(null)
 
+  const focusLinkSources = useMemo(() => dayScriptUrlSources(script?.document), [script?.document])
   const tasks = useTaskStore((s) => s.tasks)
   const activeTaskId = useTaskStore((s) => s.activeTaskId)
   const loadTodos = useTaskStore((s) => s.loadTodos)
@@ -1562,7 +1565,9 @@ export function TodayPage() {
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+              <BtsFocusLinks sources={focusLinkSources} />
+              <PrFocusLinks sources={focusLinkSources} />
               <button
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border hover:bg-muted disabled:opacity-60"
                 onClick={handlePlanToday}

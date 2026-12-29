@@ -248,6 +248,53 @@ test('a saved .md path whose leaf was autolinked still opens as one local file',
   await expect(page.getByTestId('local-file-preview')).toContainText(mdPath)
 })
 
+test('Focus extracts BTS and PR links to the left of Plan Today', async ({ page }) => {
+  const date = '2099-11-03'
+  const current = await page.request.get('/api/day-scripts/' + date)
+  expect(current.ok()).toBeTruthy()
+  const revision = (await current.json()).revision ?? 0
+  const saved = await page.request.put('/api/day-scripts/' + date, {
+    data: {
+      expectedRevision: revision,
+      document: {
+        type: 'doc',
+        content: [{
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'https://bts.company.net/AADE-6613 https://github.com/acme/app/pull/42 and ABC-22' }],
+        }],
+      },
+    },
+  })
+  expect(saved.ok()).toBeTruthy()
+  await page.goto('/today?date=' + date + '&lang=en')
+  const bts = page.getByTestId('focus-bts-button')
+  const pr = page.getByTestId('focus-pr-button')
+  const plan = page.getByRole('button', { name: 'Plan Today from task context', exact: true })
+  await expect(bts).toContainText('1')
+  await expect(pr).toContainText('1')
+  const btsBox = await bts.boundingBox()
+  const prBox = await pr.boundingBox()
+  const planBox = await plan.boundingBox()
+  expect(btsBox && prBox && planBox).toBeTruthy()
+  expect(btsBox!.x).toBeLessThan(prBox!.x)
+  expect(prBox!.x).toBeLessThan(planBox!.x)
+  await bts.click()
+  const btsMenu = page.getByTestId('focus-bts-menu')
+  await expect(btsMenu.getByRole('link', { name: 'AADE-6613' })).toHaveAttribute('href', 'https://bts.company.net/AADE-6613')
+  await page.keyboard.press('Escape')
+  await pr.click()
+  await expect(page.getByTestId('focus-pr-menu').getByRole('link', { name: 'app#42' })).toHaveAttribute('href', 'https://github.com/acme/app/pull/42')
+  await page.keyboard.press('Escape')
+
+  const editor = page.locator('.day-script-editor.ProseMirror')
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' https://bts.company.net/AADE-6614')
+  await expect(bts).toContainText('2')
+  await bts.click()
+  await expect(btsMenu.getByRole('link')).toHaveCount(2)
+})
+
 test('Focus recognizes paths while editing, saves plain text and previews the file after reload', async ({ page }) => {
   const date = '2099-10-13'
   await page.goto('/today?date=' + date + '&lang=en')

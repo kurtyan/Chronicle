@@ -83,13 +83,29 @@ export function PatternSettingsPanel({ kind }: { kind: PatternKind }) {
 }
 
 export function PatternLinks({ kind, taskId, entries, pinned }: { kind: PatternKind; taskId: string; entries: TaskEntry[]; pinned: TaskEntry | null }) {
+  const sources = useMemo(() => (pinned ? [pinned, ...entries] : entries)
+    .filter(entry => entry.taskId === taskId).flatMap(entry => htmlUrlSources(entry.content)), [taskId, entries, pinned])
+  return <PatternLinksFromSources kind={kind} sources={sources} />
+}
+
+export function PatternLinksFromSources({
+  kind,
+  sources,
+  buttonTestId,
+  menuTestId,
+  buttonClassName,
+}: {
+  kind: PatternKind
+  sources: string[]
+  buttonTestId?: string
+  menuTestId?: string
+  buttonClassName?: string
+}) {
   const { t } = useI18n()
   const [pattern, setPattern] = useState(kind.readPattern)
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState('')
   const ref = useRef<HTMLDivElement>(null)
-  const sources = useMemo(() => (pinned ? [pinned, ...entries] : entries)
-    .filter(entry => entry.taskId === taskId).flatMap(entry => htmlUrlSources(entry.content)), [taskId, entries, pinned])
   const { urls, error } = usePatternUrls(pattern, sources, kind.prefix)
   useEffect(() => {
     const update = (e: StorageEvent) => { if (e.key === kind.storageKey) setPattern(kind.readPattern()) }
@@ -116,13 +132,13 @@ export function PatternLinks({ kind, taskId, entries, pinned }: { kind: PatternK
   }, [open])
   if (!pattern) return null
   return <div className="relative" ref={ref}>
-    <button type="button" data-testid={kind.buttonTestId} aria-haspopup="dialog" aria-expanded={open} disabled={!urls.length}
+    <button type="button" data-testid={buttonTestId ?? kind.buttonTestId} aria-haspopup="dialog" aria-expanded={open} disabled={!urls.length}
       title={t(error || (urls.length ? kind.prefix + '.title' : kind.prefix + '.none'))}
-      className="flex items-center gap-1 rounded p-1 text-xs font-medium hover:bg-muted disabled:opacity-30"
+      className={buttonClassName ?? 'flex items-center gap-1 rounded p-1 text-xs font-medium hover:bg-muted disabled:opacity-30'}
       onClick={() => { setOpen(!open); setCopied('') }}>
       {kind.button} {error ? '!' : urls.length || ''} {!!urls.length && <ChevronDown size={12} />}
     </button>
-    {open && !!urls.length && <div role="dialog" aria-label={t(kind.prefix + '.title')} data-testid={kind.menuTestId} className="absolute right-0 top-full z-50 mt-1 w-60 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
+    {open && !!urls.length && <div role="dialog" aria-label={t(kind.prefix + '.title')} data-testid={menuTestId ?? kind.menuTestId} className="absolute right-0 top-full z-50 mt-1 w-60 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
       {urls.map(url => {
         const id = kind.labelForUrl(url)
         return <div key={url} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted">
