@@ -72,3 +72,11 @@ test('filename autolinks stay out of editor URL detection while real hosts still
   expect(isFilenameAutolink('https://example.com', 'example.com')).toBe(false)
   expect(isFilenameAutolink('https://coupang.ghe.com/coupang/open_auto_mapping/pull/479', 'https://coupang.ghe.com/coupang/open_auto_mapping/pull/479')).toBe(false)
 })
+
+test('file preview content width stays within the readable margin range', async ({ request }) => {
+  expect((await (await request.get('/api/settings/file-preview-content-width')).json()).width).toBeGreaterThanOrEqual(36)
+  expect((await (await request.put('/api/settings/file-preview-content-width', { data: { width: 64 } })).json()).width).toBe(64)
+  expect((await (await request.get('/api/settings/file-preview-content-width')).json()).width).toBe(64)
+  expect((await (await request.put('/api/settings/file-preview-content-width', { data: { width: 8 } })).json()).width).toBe(36)
+  expect((await (await request.put('/api/settings/file-preview-content-width', { data: { width: 140 } })).json()).width).toBe(100)
+})

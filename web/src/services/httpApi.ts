@@ -493,6 +493,16 @@ export const httpApi: ApiInterface = {
     return data.offset
   },
 
+  async fetchFilePreviewContentWidth(): Promise<number> {
+    const { data } = await (await withClientId()).get<{ width: number }>('/api/settings/file-preview-content-width')
+    return data.width
+  },
+
+  async setFilePreviewContentWidth(width: number): Promise<number> {
+    const { data } = await (await withClientId()).put<{ width: number }>('/api/settings/file-preview-content-width', { width })
+    return data.width
+  },
+
   async fetchLlmSettings(): Promise<LlmSettings> {
     const { data } = await (await withClientId()).get<LlmSettings>('/api/settings/llm')
     return data

@@ -49,7 +49,7 @@ function ProjectDetailPage({ type }: { type: 'area' | 'milestone' }) {
     navigate(withProjectNavigation(withReferenceSource(location.pathname), next), { replace: true, state: projectNavigationState(next) })
   }
   if (!id) return null
-  return <div className="flex h-full min-h-0 min-w-0 flex-col" data-testid="project-detail-page">
+  return <div className="flex h-full min-h-0 min-w-0 flex-col" data-testid="project-detail-page" data-file-preview-host>
     <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-[30px] py-2.5">
       <button className="flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => {
         const taskState = useTaskStore.getState()
