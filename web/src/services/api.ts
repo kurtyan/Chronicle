@@ -1,5 +1,5 @@
 import type { ApiInterface } from './apiTypes'
-import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskEntry, TaskLogDraft, AgentConversation, WorkSession, AfkTransitionResult, SearchResult, TaskExtraInfo, AfkEvent, LlmSettings, MeetingExtractionResult, CreateMeetingRequest, DayScriptBlock, DayScriptDocument, SaveDayScriptResult, SubmitDayScriptProgressResult, TaskProgressContext, TaskSummaryTestResult, DayScriptFocusActivity, DayScriptExecutionRecord, DailySummaryResult, DailySummaryCacheResult, PlanTodayDraftResult, BackgroundTask, BackgroundTaskStatus, WorkOverviewHiddenSignal, WorkOverviewHidableSignalSourceType, Note, CreateNoteRequest, UpdateNoteRequest, NoteSearchResult, GlobalSearchResponse } from '@/types'
+import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskEntry, TaskLogDraft, AgentConversation, WorkSession, AfkTransitionResult, SearchResult, TaskExtraInfo, AfkEvent, LlmSettings, MeetingExtractionResult, CreateMeetingRequest, DayScriptBlock, DayScriptDocument, SaveDayScriptResult, SubmitDayScriptProgressResult, TaskProgressContext, TaskSummaryTestResult, DayScriptFocusActivity, DayScriptExecutionRecord, DailySummaryResult, DailySummaryCacheResult, PlanTodayDraftResult, BackgroundTask, BackgroundTaskStatus, WorkOverviewHiddenSignal, WorkOverviewHidableSignalSourceType, Note, CreateNoteRequest, UpdateNoteRequest, NoteSearchResult, GlobalSearchResponse, WeeklyReportSnapshot, WeeklyReportView } from '@/types'
 
 // Deployment: server API + Tauri UI.
 // Always use HTTP API — the Tauri desktop app connects to the local server at localhost:8080.
@@ -248,6 +248,15 @@ export async function fetchDailySummaryCache(date: string): Promise<DailySummary
 }
 export async function generateDailySummaryInBackground(date: string): Promise<BackgroundTask> {
   return (await getApi()).generateDailySummaryInBackground(date)
+}
+export async function fetchWeeklyReport(weekStart: string, patterns?: { btsPattern?: string; prPattern?: string }): Promise<WeeklyReportView> {
+  return (await getApi()).fetchWeeklyReport(weekStart, patterns)
+}
+export async function generateWeeklyReport(body: { weekStart: string; btsPattern?: string; prPattern?: string; refresh?: boolean; mode?: 'record' | 'test' }): Promise<WeeklyReportSnapshot> {
+  return (await getApi()).generateWeeklyReport(body)
+}
+export async function generateWeeklyReportInBackground(body: { weekStart: string; btsPattern?: string; prPattern?: string; refresh?: boolean }): Promise<BackgroundTask> {
+  return (await getApi()).generateWeeklyReportInBackground(body)
 }
 export async function buildPlanTodayDraft(date: string): Promise<PlanTodayDraftResult> {
   return (await getApi()).buildPlanTodayDraft(date)

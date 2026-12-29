@@ -9,10 +9,11 @@ import { useI18n } from '@/i18n/context'
 import { getTaskById, fetchTaskEntries } from '@/services/api'
 import { registerShortcut } from '@/shortcuts/registry'
 import { withCodeFirstListMarkers } from '@/lib/proseHtml'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getWorkPeriodRange } from '@/lib/workPeriod'
 import { projectApi, entityPath, projectError, type WorkStatistics } from '@/services/projectApi'
 import { ProjectFeatureBoundary } from '@/components/Projects/ProjectFeatureBoundary'
+import { WeeklyReportPanel } from '@/components/WeeklyReportPanel'
 
 type TimeView = 'day' | 'week' | 'month'
 type StatFilter = 'NEW' | 'COMPLETED' | 'IN_PROGRESS' | 'ALL'
@@ -155,6 +156,7 @@ function buildDayTimeline(
 
 export function ReportPage() {
   const { t, dateLocale } = useI18n()
+  const [searchParams] = useSearchParams()
   const [_report, setReport] = useState<ReportData | null>(null)
   const [summary, setSummary] = useState<SummaryData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -162,6 +164,13 @@ export function ReportPage() {
   // Time view state
   const [timeView, setTimeView] = useState<TimeView>('day')
   const [selectedDate, setSelectedDate] = useState(new Date())
+  useEffect(() => {
+    const week = searchParams.get('week')
+    if (!week || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return
+    const [year, month, day] = week.split('-').map(Number)
+    setTimeView('week')
+    setSelectedDate(new Date(year, month - 1, day))
+  }, [searchParams])
 
   // Session data
   const [sessions, setSessions] = useState<WorkSession[]>([])
@@ -651,6 +660,8 @@ export function ReportPage() {
         <ProjectFeatureBoundary label={t('projectShell.investmentTitle')} resetKey={projectStatistics}>
           <ProjectWorkDistribution statistics={projectStatistics} error={projectStatisticsError} />
         </ProjectFeatureBoundary>
+
+        {timeView === 'week' && <WeeklyReportPanel selectedDate={selectedDate} />}
 
         {/* Stats row with expandable list */}
         <div className="border rounded-lg">

@@ -29,12 +29,14 @@ export interface ChronicleConfig {
     taskSummaryMaxTokens: number
     taskDailySummaryMaxTokens: number
     dailySummaryMaxTokens: number
+    weeklyReportMaxTokens: number
     areaProgressMaxTokens: number
     projectInsightMaxTokens: number
     meetingExtractionPrompt: string
     taskSummaryPrompt: string
     taskDailySummaryPrompt: string
     dailySummaryPrompt: string
+    weeklyReportPrompt: string
     areaProgressPrompt: string
     projectInsightPrompt: string
   }
@@ -68,12 +70,14 @@ const defaultConfig: ChronicleConfig = {
     taskSummaryMaxTokens: 1200,
     taskDailySummaryMaxTokens: 1200,
     dailySummaryMaxTokens: 4000,
+    weeklyReportMaxTokens: 6000,
     areaProgressMaxTokens: 4000,
     projectInsightMaxTokens: 4000,
     meetingExtractionPrompt: '',
     taskSummaryPrompt: '',
     taskDailySummaryPrompt: '',
     dailySummaryPrompt: '',
+    weeklyReportPrompt: '',
     areaProgressPrompt: '',
     projectInsightPrompt: '',
   },
@@ -142,12 +146,14 @@ export function getConfig(): ChronicleConfig {
       taskSummaryMaxTokens: fileConfig.llm?.taskSummaryMaxTokens ?? defaultConfig.llm.taskSummaryMaxTokens,
       taskDailySummaryMaxTokens: fileConfig.llm?.taskDailySummaryMaxTokens ?? defaultConfig.llm.taskDailySummaryMaxTokens,
       dailySummaryMaxTokens: fileConfig.llm?.dailySummaryMaxTokens ?? defaultConfig.llm.dailySummaryMaxTokens,
+      weeklyReportMaxTokens: fileConfig.llm?.weeklyReportMaxTokens ?? defaultConfig.llm.weeklyReportMaxTokens,
       areaProgressMaxTokens: fileConfig.llm?.areaProgressMaxTokens ?? defaultConfig.llm.areaProgressMaxTokens,
       projectInsightMaxTokens: fileConfig.llm?.projectInsightMaxTokens ?? defaultConfig.llm.projectInsightMaxTokens,
       meetingExtractionPrompt: fileConfig.llm?.meetingExtractionPrompt ?? defaultConfig.llm.meetingExtractionPrompt,
       taskSummaryPrompt: fileConfig.llm?.taskSummaryPrompt ?? defaultConfig.llm.taskSummaryPrompt,
       taskDailySummaryPrompt: fileConfig.llm?.taskDailySummaryPrompt ?? defaultConfig.llm.taskDailySummaryPrompt,
       dailySummaryPrompt: fileConfig.llm?.dailySummaryPrompt ?? defaultConfig.llm.dailySummaryPrompt,
+      weeklyReportPrompt: fileConfig.llm?.weeklyReportPrompt ?? defaultConfig.llm.weeklyReportPrompt,
       areaProgressPrompt: fileConfig.llm?.areaProgressPrompt ?? defaultConfig.llm.areaProgressPrompt,
       projectInsightPrompt: fileConfig.llm?.projectInsightPrompt ?? defaultConfig.llm.projectInsightPrompt,
     },

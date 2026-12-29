@@ -415,6 +415,14 @@ function BackgroundTasksPanel() {
 
   async function openTask(task: BackgroundTask) {
     if (task.type === 'daily_summary') await routeDailySummaryTask(task)
+    else if (task.type === 'weekly_report') {
+      const weekStart = typeof task.meta?.weekStart === 'string'
+        ? task.meta.weekStart
+        : task.sourceKey.replace(/^weekly_report:/, '')
+      selectTask(null)
+      setPanelOpen(false)
+      navigate(weekStart ? `/report?week=${encodeURIComponent(weekStart)}` : '/report')
+    }
     else if (task.type === 'task_summary') await routeTaskSummaryTask(task)
     else if (task.type === 'meeting_extract') await routeMeetingExtractTask(task)
     else {
@@ -680,6 +688,7 @@ function TaskStatusIcon({ status }: { status: BackgroundTask['status'] }) {
 
 function formatTaskType(type: BackgroundTask['type']): string {
   if (type === 'daily_summary') return 'Daily Summary'
+  if (type === 'weekly_report') return 'Weekly Report'
   if (type === 'task_summary') return 'Task Summary'
   if (type === 'meeting_extract') return 'Meeting Extract'
   return 'Periodic Review'
@@ -724,6 +733,19 @@ function BackgroundTaskResultDialog({ task, onOpenChange }: {
             <div className="space-y-2 text-sm">
               <ResultField label="Periodic Review">{task?.title || result.draftId}</ResultField>
               <p className="text-muted-foreground">Open the related Area or Milestone to inspect the evidence-backed draft.</p>
+            </div>
+          ) : 'reportMarkdown' in result ? (
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <button className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" onClick={() => setShowSource((value) => !value)}>
+                  {showSource ? 'Show Rendered' : 'Show Source'}
+                </button>
+              </div>
+              {showSource ? (
+                <pre className="whitespace-pre-wrap rounded-md border border-border/70 bg-muted/20 p-4 text-sm leading-6">{result.reportMarkdown}</pre>
+              ) : (
+                <MarkdownView markdown={result.reportMarkdown} className="rounded-md border border-border/70 bg-background p-4 text-sm leading-6" />
+              )}
             </div>
           ) : (
             <div className="space-y-4">

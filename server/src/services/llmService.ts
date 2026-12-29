@@ -9,7 +9,9 @@ import {
   TASK_DAILY_SUMMARY_DEFAULT_PROMPT_VERSION,
   DEFAULT_AREA_PROGRESS_PROMPT,
   DEFAULT_PROJECT_INSIGHT_PROMPT,
+  DEFAULT_WEEKLY_REPORT_PROMPT,
   TASK_SUMMARY_DEFAULT_PROMPT_VERSION,
+  WEEKLY_REPORT_DEFAULT_PROMPT_VERSION,
 } from '../../../shared/llmPrompts'
 
 export {
@@ -20,7 +22,9 @@ export {
   TASK_DAILY_SUMMARY_DEFAULT_PROMPT_VERSION,
   DEFAULT_AREA_PROGRESS_PROMPT,
   DEFAULT_PROJECT_INSIGHT_PROMPT,
+  DEFAULT_WEEKLY_REPORT_PROMPT,
   TASK_SUMMARY_DEFAULT_PROMPT_VERSION,
+  WEEKLY_REPORT_DEFAULT_PROMPT_VERSION,
 }
 
 export interface LlmSettings {
@@ -32,6 +36,7 @@ export interface LlmSettings {
   taskSummaryMaxTokens: number
   taskDailySummaryMaxTokens: number
   dailySummaryMaxTokens: number
+  weeklyReportMaxTokens: number
   areaProgressMaxTokens: number
   projectInsightMaxTokens: number
   meetingExtractionPrompt: string
@@ -42,6 +47,8 @@ export interface LlmSettings {
   defaultTaskDailySummaryPrompt: string
   dailySummaryPrompt: string
   defaultDailySummaryPrompt: string
+  weeklyReportPrompt: string
+  defaultWeeklyReportPrompt: string
   areaProgressPrompt: string
   defaultAreaProgressPrompt: string
   projectInsightPrompt: string
@@ -118,6 +125,7 @@ export function getLlmSettings(): LlmSettings {
     taskSummaryMaxTokens: normalizeMaxTokens(config.taskSummaryMaxTokens, 1200),
     taskDailySummaryMaxTokens: normalizeMaxTokens(config.taskDailySummaryMaxTokens, 1200),
     dailySummaryMaxTokens: normalizeMaxTokens(config.dailySummaryMaxTokens, 4000),
+    weeklyReportMaxTokens: normalizeMaxTokens(config.weeklyReportMaxTokens, 6000),
     areaProgressMaxTokens: normalizeProjectInsightMaxTokens(config.areaProgressMaxTokens),
     projectInsightMaxTokens: normalizeProjectInsightMaxTokens(config.projectInsightMaxTokens),
     meetingExtractionPrompt: config.meetingExtractionPrompt,
@@ -128,6 +136,8 @@ export function getLlmSettings(): LlmSettings {
     defaultTaskDailySummaryPrompt: DEFAULT_TASK_DAILY_SUMMARY_PROMPT,
     dailySummaryPrompt: config.dailySummaryPrompt,
     defaultDailySummaryPrompt: DEFAULT_DAILY_SUMMARY_PROMPT,
+    weeklyReportPrompt: config.weeklyReportPrompt,
+    defaultWeeklyReportPrompt: DEFAULT_WEEKLY_REPORT_PROMPT,
     areaProgressPrompt: config.areaProgressPrompt,
     defaultAreaProgressPrompt: DEFAULT_AREA_PROGRESS_PROMPT,
     projectInsightPrompt: config.projectInsightPrompt,
@@ -147,6 +157,9 @@ export function saveLlmSettings(input: Partial<LlmSettings>): LlmSettings {
   const dailySummaryMaxTokens = input.dailySummaryMaxTokens === undefined
     ? current.dailySummaryMaxTokens
     : normalizeMaxTokens(input.dailySummaryMaxTokens, 4000)
+  const weeklyReportMaxTokens = input.weeklyReportMaxTokens === undefined
+    ? current.weeklyReportMaxTokens
+    : normalizeMaxTokens(input.weeklyReportMaxTokens, 6000)
   const taskDailySummaryMaxTokens = input.taskDailySummaryMaxTokens === undefined
     ? current.taskDailySummaryMaxTokens
     : normalizeMaxTokens(input.taskDailySummaryMaxTokens, 1200)
@@ -166,12 +179,14 @@ export function saveLlmSettings(input: Partial<LlmSettings>): LlmSettings {
       taskSummaryMaxTokens,
       taskDailySummaryMaxTokens,
       dailySummaryMaxTokens,
+      weeklyReportMaxTokens,
       areaProgressMaxTokens,
       projectInsightMaxTokens,
       meetingExtractionPrompt: input.meetingExtractionPrompt ?? current.meetingExtractionPrompt,
       taskSummaryPrompt: input.taskSummaryPrompt ?? current.taskSummaryPrompt,
       taskDailySummaryPrompt: input.taskDailySummaryPrompt ?? current.taskDailySummaryPrompt,
       dailySummaryPrompt: input.dailySummaryPrompt ?? current.dailySummaryPrompt,
+      weeklyReportPrompt: input.weeklyReportPrompt ?? current.weeklyReportPrompt,
       areaProgressPrompt: input.areaProgressPrompt ?? current.areaProgressPrompt,
       projectInsightPrompt: input.projectInsightPrompt ?? current.projectInsightPrompt,
     },
@@ -187,6 +202,7 @@ export async function testLlmConnection(): Promise<{ ok: boolean; latencyMs: num
     settings.taskSummaryMaxTokens,
     settings.taskDailySummaryMaxTokens,
     settings.dailySummaryMaxTokens,
+    settings.weeklyReportMaxTokens,
     settings.areaProgressMaxTokens,
     settings.projectInsightMaxTokens,
   )
